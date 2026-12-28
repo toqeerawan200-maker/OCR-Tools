@@ -1,0 +1,53 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      # The SAME keystore (stored as text in debug.keystore.b64) is restored on every
+      # build, so every APK has the same signature and installs as an update
+      # over the previous version without uninstalling.
+      - name: Restore fixed debug keystore
+        run: |
+          base64 -d debug.keystore.b64 > "$GITHUB_WORKSPACE/debug.keystore"
+          keytool -list -keystore "$GITHUB_WORKSPACE/debug.keystore" -storepass android | grep -i -E "fingerprint|androiddebugkey"
+
+      # Fast build = R8 + non-debuggable (much quicker app). Same signing key as debug.
+      - name: Assemble Fast APK
+        id: fast
+        continue-on-error: true
+        run: ./gradlew assembleFast --stacktrace
+
+      # Safety net: if the fast build fails, build the normal debug APK instead.
+      - name: Assemble Debug APK (fallback)
+        if: steps.fast.outcome == 'failure'
+        run: ./gradlew assembleDebug -x processDebugGoogleServices --stacktrace
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Media-Player-APK
+          path: |
+            app/build/outputs/apk/fast/*.apk
+            app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
