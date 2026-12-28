@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "CloudDocument": {
+      "title": "CloudDocument",
+      "description": "Metadata and OCR progress for a user's converted PDF document.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the document owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the document."
+        },
+        "originalFileName": {
+          "type": "string",
+          "description": "Original PDF file name."
+        },
+        "totalPages": {
+          "type": "integer",
+          "description": "Total number of pages in the PDF."
+        },
+        "completedPages": {
+          "type": "integer",
+          "description": "Number of pages transcribed successfully."
+        },
+        "failedPages": {
+          "type": "integer",
+          "description": "Number of pages that failed transcription."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "PENDING",
+            "PROCESSING",
+            "RATE_LIMITED",
+            "PAUSED",
+            "COMPLETED",
+            "COMPLETED_WITH_ERRORS"
+          ],
+          "description": "Current OCR processing status."
+        },
+        "modelUsed": {
+          "type": "string",
+          "description": "Gemini model identifier used for transcription."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() when updated."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "originalFileName",
+        "totalPages",
+        "completedPages",
+        "failedPages",
+        "status",
+        "modelUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudPage": {
+      "title": "CloudPage",
+      "description": "Extracted editable RTL text and status for a single page of a document.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the document owner."
+        },
+        "pageNumber": {
+          "type": "integer",
+          "description": "1-based page number."
+        },
+        "extractedText": {
+          "type": "string",
+          "description": "Editable right-to-left transcribed text."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "PENDING",
+            "PROCESSING",
+            "RATE_LIMITED",
+            "COMPLETED",
+            "FAILED"
+          ],
+          "description": "Current page OCR status."
+        },
+        "errorMessage": {
+          "type": "string",
+          "description": "Optional failure reason if status is FAILED."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() when updated."
+        }
+      },
+      "required": [
+        "userId",
+        "pageNumber",
+        "extractedText",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/CloudDocument" },
+      "description": "Private per-user OCR document metadata synced across devices."
+    },
+    "/users/{userId}/documents/{docId}/pages/{pageId}": {
+      "schema": { "$ref": "#/entities/CloudPage" },
+      "description": "Private per-user extracted RTL text for each page of an OCR document."
+    }
+  }
+}

@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDocStatus(status) {
+      return status in [
+        'PENDING',
+        'PROCESSING',
+        'RATE_LIMITED',
+        'PAUSED',
+        'COMPLETED',
+        'COMPLETED_WITH_ERRORS'
+      ];
+    }
+
+    function isValidPageStatus(status) {
+      return status in [
+        'PENDING',
+        'PROCESSING',
+        'RATE_LIMITED',
+        'COMPLETED',
+        'FAILED'
+      ];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidCloudDocument(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.originalFileName is string && data.originalFileName.size() >= 1 && data.originalFileName.size() <= 255 &&
+        data.totalPages is int && data.totalPages >= 1 && data.totalPages <= 5000 &&
+        data.completedPages is int && data.completedPages >= 0 && data.completedPages <= 5000 &&
+        data.failedPages is int && data.failedPages >= 0 && data.failedPages <= 5000 &&
+        data.status is string && isValidDocStatus(data.status) &&
+        data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 120 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudPage(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.pageNumber is int && data.pageNumber >= 1 && data.pageNumber <= 5000 &&
+        data.extractedText is string && data.extractedText.size() <= 300000 &&
+        data.status is string && isValidPageStatus(data.status) &&
+        (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 2000)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Per-User Synced OCR Documents ---
+    match /users/{userId}/documents/{docId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(docId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(docId) &&
+        incoming().keys().hasAll([
+          'userId',
+          'title',
+          'originalFileName',
+          'totalPages',
+          'completedPages',
+          'failedPages',
+          'status',
+          'modelUsed',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId',
+          'title',
+          'originalFileName',
+          'totalPages',
+          'completedPages',
+          'failedPages',
+          'status',
+          'modelUsed',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidCloudDocument(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(docId) &&
+        isValidCloudDocument(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'completedPages',
+          'failedPages',
+          'status',
+          'modelUsed',
+          'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(docId);
+
+      // --- Per-User Extracted RTL Pages ---
+      match /pages/{pageId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(docId) && isValidId(pageId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(docId) &&
+          isValidId(pageId) &&
+          incoming().keys().hasAll([
+            'userId',
+            'pageNumber',
+            'extractedText',
+            'status',
+            'createdAt',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId',
+            'pageNumber',
+            'extractedText',
+            'status',
+            'errorMessage',
+            'createdAt',
+            'updatedAt'
+          ]) &&
+          isValidCloudPage(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(docId) &&
+          isValidId(pageId) &&
+          isValidCloudPage(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().pageNumber == existing().pageNumber &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'extractedText',
+            'status',
+            'errorMessage',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(docId) && isValidId(pageId);
+      }
+    }
+  }
+}

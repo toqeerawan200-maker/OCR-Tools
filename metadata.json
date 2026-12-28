@@ -1,0 +1,6 @@
+{
+  "name": "متن نگار",
+  "description": "پی ڈی ایف سے اردو، عربی اور فارسی متن نکالنے اور ٹی ایکس ٹی، ڈاک ایکس اور ای پب میں محفوظ کرنے کی اینڈرائیڈ ایپ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

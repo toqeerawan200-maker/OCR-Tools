@@ -1,0 +1,160 @@
+<resources>
+    <string name="app_name">متن نگار</string>
+    <string name="app_subtitle">پی ڈی ایف سے اردو، عربی اور فارسی متن</string>
+
+    <!-- Navigation & Common -->
+    <string name="nav_documents">دستاویزات</string>
+    <string name="nav_settings">ترتیبات</string>
+    <string name="action_back">واپس</string>
+    <string name="action_pick_pdf">پی ڈی ایف منتخب کریں</string>
+    <string name="action_new_pdf">نئی پی ڈی ایف</string>
+    <string name="action_save">محفوظ کریں</string>
+    <string name="action_saved">محفوظ ہوگیا</string>
+    <string name="action_cancel">منسوخ کریں</string>
+    <string name="action_delete">حذف کریں</string>
+    <string name="action_confirm">تصدیق کریں</string>
+    <string name="action_close">بند کریں</string>
+    <string name="action_export">ایکسپورٹ</string>
+    <string name="action_copy">کاپی کریں</string>
+    <string name="action_copied">متن کاپی ہو گیا</string>
+    <string name="action_start">شروع کریں</string>
+    <string name="action_resume">جاری رکھیں</string>
+    <string name="action_pause">روکیں</string>
+    <string name="action_retry">دوبارہ کوشش کریں</string>
+    <string name="action_retry_failed">ناکام صفحات دوبارہ کوشش کریں</string>
+    <string name="action_open">کھولیں</string>
+
+    <!-- Home Screen -->
+    <string name="empty_library_title">کوئی دستاویز موجود نہیں</string>
+    <string name="empty_library_desc">اردو، عربی یا فارسی پی ڈی ایف منتخب کریں۔ ہر صفحہ اندرونی طور پر تصویر بن کر صرف متن میں تبدیل ہوگا، اصل صفحہ ظاہر نہیں ہوگا۔</string>
+    <string name="api_key_missing_banner_title">جیمنائی API کلید درکار ہے</string>
+    <string name="api_key_missing_banner_desc">پی ڈی ایف کو متن میں تبدیل کرنے کے لیے ترتیبات میں اپنی کلید درج کریں۔</string>
+    <string name="action_go_settings">ترتیبات کھولیں</string>
+    <string name="delete_doc_title">دستاویز حذف کریں؟</string>
+    <string name="delete_doc_message">کیا آپ واقعی «%1$s» اور اس کا نکالا گیا تمام متن حذف کرنا چاہتے ہیں؟</string>
+    <string name="pages_progress_format">%1$d / %2$d صفحات مکمل</string>
+    <string name="pages_count_format">%1$d صفحات</string>
+    <string name="failed_pages_badge">%1$d ناکام</string>
+    <string name="extraction_options_title">متن نکالنے کے اختیارات</string>
+    <string name="extraction_lang_label">دستاویز کی زبان (RTL)</string>
+    <string name="lang_auto">خودکار</string>
+    <string name="lang_urdu">اردو</string>
+    <string name="lang_arabic">عربی</string>
+    <string name="lang_persian">فارسی</string>
+    <string name="option_preserve_diacritics">اعراب / حرکات محفوظ رکھیں</string>
+    <string name="option_preserve_diacritics_desc">عربی، قرآنی یا کلاسیکی اردو کے زبر، زیر، پیش</string>
+    <string name="option_preserve_layout">سرخیاں اور حواشی محفوظ رکھیں</string>
+    <string name="option_preserve_layout_desc">اصل پیراگراف، عنوان اور حاشیے برقرار رہیں</string>
+    <string name="firebase_ai_ready_pill">فائر بیس AI فعال</string>
+    <string name="custom_key_ready_pill">ذاتی API کلید</string>
+    <string name="export_language_hint">ایکسپورٹ زبان و سمت: %1$s (RTL)</string>
+
+    <!-- Status Labels -->
+    <string name="status_pending">زیرِ التوا</string>
+    <string name="status_processing">پروسیس ہو رہا ہے</string>
+    <string name="status_rate_limited">حد پوری، انتظار</string>
+    <string name="status_completed">مکمل</string>
+    <string name="status_paused">روکا ہوا</string>
+    <string name="status_failed">ناکام</string>
+    <string name="status_has_errors">کچھ صفحات ناکام</string>
+
+    <!-- Editor / Document Screen -->
+    <string name="mode_page">صفحہ بہ صفحہ</string>
+    <string name="mode_all">مکمل دستاویز</string>
+    <string name="page_label_format">صفحہ %1$d</string>
+    <string name="page_of_total_format">صفحہ %1$d از %2$d</string>
+    <string name="prev_page">پچھلا صفحہ</string>
+    <string name="next_page">اگلا صفحہ</string>
+    <string name="text_editor_placeholder">اس صفحے کا متن ابھی نکالا نہیں گیا۔</string>
+    <string name="all_text_placeholder">ابھی کوئی متن موجود نہیں ہے۔ پروسیسنگ شروع کریں یا جاری رکھیں۔</string>
+    <string name="processing_page_status">صفحہ %1$d از %2$d پروسیس ہو رہا ہے…</string>
+    <string name="rate_limit_countdown">API حد پوری ہو گئی۔ %1$d سیکنڈ بعد دوبارہ کوشش ہوگی…</string>
+    <string name="retrying_page_status">صفحہ %1$d کی دوبارہ کوشش (%2$d/%3$d)…</string>
+    <string name="auto_saved_hint">تبدیلیاں خودکار طور پر محفوظ ہوتی ہیں</string>
+    <string name="unsaved_changes_hint">محفوظ ہو رہا ہے…</string>
+    <string name="page_error_prefix">خرابی: %1$s</string>
+    <string name="no_text_extracted">کوئی متن نہیں ملا یا صفحہ خالی ہے</string>
+    <string name="word_count_format">%1$d الفاظ</string>
+    <string name="page_status_overview">صفحات کی صورتحال</string>
+    <string name="filter_all">سب</string>
+    <string name="filter_failed">ناکام</string>
+    <string name="filter_pending">باقی</string>
+    <string name="filter_completed">مکمل</string>
+    <string name="re_ocr_page">اس صفحے کا دوبارہ OCR</string>
+    <string name="interrupted_resume_hint">پچھلی پروسیسنگ ادھوری رہ گئی تھی۔ «جاری رکھیں» دبا کر باقی صفحات مکمل کریں۔</string>
+
+    <!-- Export -->
+    <string name="export_dialog_title">دستاویز ایکسپورٹ کریں</string>
+    <string name="export_format_txt">TXT (سادہ متن، UTF-8)</string>
+    <string name="export_format_txt_desc">ہر ایڈیٹر کے لیے موزوں دائیں سے بائیں متن</string>
+    <string name="export_format_docx">DOCX (ورڈ دستاویز، RTL)</string>
+    <string name="export_format_docx_desc">درست اردو/عربی سمت، سرخیوں اور صفحہ تقسیم کے ساتھ</string>
+    <string name="export_format_epub">EPUB (ای بک، RTL)</string>
+    <string name="export_format_epub_desc">ای بک ریڈرز کے لیے درست دائیں سے بائیں صفحہ بندی</string>
+    <string name="export_include_markers">صفحہ نمبر شامل کریں</string>
+    <string name="export_success">فائل کامیابی سے محفوظ ہو گئی</string>
+    <string name="export_failed">ایکسپورٹ میں خرابی: %1$s</string>
+    <string name="export_empty_warning">ابھی تک کوئی متن مکمل نہیں ہوا، ایکسپورٹ کرنے کے لیے پہلے کم از کم ایک صفحہ مکمل کریں۔</string>
+
+    <!-- Settings -->
+    <string name="settings_title">ترتیبات</string>
+    <string name="settings_api_section">جیمنائی API اور کنکشن</string>
+    <string name="settings_firebase_active_badge">فائر بیس AI لاجک فعال ہے (کوئی API کلید درکار نہیں)</string>
+    <string name="settings_firebase_desc">ایپ اب بلٹ ان فائر بیس AI لاجک کے ذریعے جیمنائی استعمال کرتی ہے۔ آپ فوراً پی ڈی ایف سے متن نکال سکتے ہیں۔</string>
+    <string name="settings_use_custom_key_label">اپنی API کلید استعمال کریں (اختیاری)</string>
+    <string name="settings_use_custom_key_desc">اگر آپ فائر بیس کے بجائے اپنی ذاتی جیمنائی کلید استعمال کرنا چاہیں تو اسے آن کریں۔</string>
+    <string name="settings_api_desc">آپ کی کلید صرف آپ کے فون پر اینڈرائیڈ کی اسٹور (AES-GCM) کے ذریعے محفوظ رکھی جاتی ہے اور کہیں hardcoded نہیں ہے۔</string>
+    <string name="settings_api_label">API کلید</string>
+    <string name="settings_api_placeholder">AIza…</string>
+    <string name="settings_api_show">کلید دکھائیں</string>
+    <string name="settings_api_hide">کلید چھپائیں</string>
+    <string name="settings_api_clear">حذف کریں</string>
+    <string name="settings_api_saved">API کلید محفوظ طریقے سے محفوظ کر لی گئی</string>
+    <string name="settings_api_cleared">API کلید حذف کر دی گئی</string>
+    <string name="settings_api_status_saved">کلید محفوظ ہے</string>
+    <string name="settings_api_status_missing">کوئی کلید محفوظ نہیں</string>
+    <string name="settings_test_connection">کنکشن چیک کریں</string>
+    <string name="settings_test_success">کنکشن کامیاب! %1$d ماڈلز دستیاب ہیں</string>
+    <string name="settings_test_failed">کنکشن ناکام: %1$s</string>
+    <string name="auth_welcome_desc">اپنے پی ڈی ایف سے نکالے گئے اردو، عربی اور فارسی متن کو محفوظ اور تمام آلات پر ہم آہنگ رکھنے کے لیے گوگل اکاؤنٹ سے سائن ان کریں۔</string>
+    <string name="auth_sign_in_google">گوگل کے ساتھ سائن ان کریں</string>
+    <string name="auth_privacy_hint">آپ کی اصل پی ڈی ایف فائلیں صرف آپ کے فون پر رہتی ہیں اور کہیں اپ لوڈ نہیں ہوتیں۔</string>
+    <string name="settings_account_section">گوگل اکاؤنٹ اور کلاؤڈ مطابقت</string>
+    <string name="settings_account_desc">آپ کا نکالا گیا اور ترمیم شدہ متن خودکار طور پر فائر اسٹور میں محفوظ ہوتا رہتا ہے۔</string>
+    <string name="action_sign_out">سائن آؤٹ</string>
+
+    <string name="settings_model_section">جیمنائی ماڈل</string>
+    <string name="settings_model_desc">پی ڈی ایف صفحات پڑھنے کے لیے ماڈل منتخب کریں۔</string>
+    <string name="settings_fetch_models">دستیاب ماڈلز تازہ کریں</string>
+    <string name="settings_custom_model_label">اپنی مرضی کا ماڈل نام</string>
+    <string name="settings_custom_model_apply">لاگو کریں</string>
+    <string name="settings_model_saved">ماڈل محفوظ ہو گیا: %1$s</string>
+
+    <string name="settings_processing_section">پروسیسنگ کی ترتیبات</string>
+    <string name="settings_delay_label">دو صفحات کے درمیان وقفہ: %1$d سیکنڈ</string>
+    <string name="settings_delay_desc">ریٹ لمٹ سے بچنے کے لیے وقفہ بڑھائیں۔</string>
+    <string name="settings_retries_label">زیادہ سے زیادہ کوششیں: %1$d</string>
+    <string name="settings_font_section">متن کا خط (فونٹ)</string>
+    <string name="settings_font_naskh">نسخ (ایڈیٹنگ کے لیے واضح)</string>
+    <string name="settings_font_nastaliq">نستعلیق (روایتی اردو خط)</string>
+    <string name="settings_text_size_label">متن کا سائز: %1$d</string>
+
+    <string name="settings_ocr_prompt_section">OCR ہدایت (Prompt)</string>
+    <string name="settings_ocr_prompt_desc">ہر صفحہ صرف اندرونی طور پر تصویر بن کر اسی ہدایت کے ساتھ جیمنائی کو بھیجا جاتا ہے اور اصل صفحہ ایپ میں کبھی دکھایا نہیں جاتا۔</string>
+    <string name="settings_privacy_note">نوٹ: اپنی API کلید کسی سے شیئر نہ کریں۔ اگر آپ کلید حذف کرتے ہیں تو وہ فون سے فوراً مٹا دی جاتی ہے۔</string>
+
+    <!-- Errors -->
+    <string name="error_pdf_open">پی ڈی ایف کھولنے میں خرابی: %1$s</string>
+    <string name="error_pdf_empty">منتخب پی ڈی ایف میں کوئی صفحہ نہیں ملا</string>
+    <string name="error_pdf_password">یہ پی ڈی ایف پاس ورڈ سے محفوظ ہے اور اسے نہیں کھولا جا سکا</string>
+    <string name="error_missing_api_key">براہِ کرم پہلے ترتیبات میں اپنی جیمنائی API کلید درج کریں۔</string>
+    <string name="error_invalid_api_key">API کلید غلط یا غیر مجاز ہے (HTTP 401/403)</string>
+    <string name="error_rate_limit">API حد پوری ہو گئی (HTTP 429)</string>
+    <string name="error_network">انٹرنیٹ کنکشن کا مسئلہ ہے</string>
+    <string name="error_server">سرور کی خرابی (HTTP %1$d)</string>
+    <string name="error_empty_response">جیمنائی کی جانب سے خالی جواب موصول ہوا</string>
+    <string name="error_page_render">صفحہ تصویر میں تبدیل کرنے میں خرابی</string>
+    <string name="error_generic">غیر متوقع خرابی: %1$s</string>
+    <string name="importing_pdf">پی ڈی ایف تیار کی جا رہی ہے…</string>
+    <string name="import_complete">دستاویز شامل ہو گئی (%1$d صفحات)</string>
+</resources>
