@@ -57,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -371,6 +372,7 @@ private fun ExtractionOptionsCard(
 
                 Surface(
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .testTag("engine_status_pill")
                         .clickable(onClick = onOpenSettings),
                     shape = RoundedCornerShape(50),
