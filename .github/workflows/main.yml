@@ -32,22 +32,12 @@ jobs:
           base64 -d debug.keystore.b64 > "$GITHUB_WORKSPACE/debug.keystore"
           keytool -list -keystore "$GITHUB_WORKSPACE/debug.keystore" -storepass android | grep -i -E "fingerprint|androiddebugkey"
 
-      # Fast build = R8 + non-debuggable (much quicker app). Same signing key as debug.
-      - name: Assemble Fast APK
-        id: fast
-        continue-on-error: true
-        run: ./gradlew assembleFast --stacktrace
-
-      # Safety net: if the fast build fails, build the normal debug APK instead.
-      - name: Assemble Debug APK (fallback)
-        if: steps.fast.outcome == 'failure'
-        run: ./gradlew assembleDebug -x processDebugGoogleServices --stacktrace
+      - name: Assemble Debug APK
+        run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Media-Player-APK
-          path: |
-            app/build/outputs/apk/fast/*.apk
-            app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

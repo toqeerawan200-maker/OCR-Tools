@@ -79,6 +79,7 @@ class GeminiOcrClient {
                 JSONObject()
                     .put("temperature", 0.0)
                     .put("topP", 0.95)
+                    .put("responseMimeType", "text/plain")
             )
         }
 
@@ -97,8 +98,16 @@ class GeminiOcrClient {
                 if (response.isSuccessful) {
                     val extracted = parseGeneratedText(bodyString)
                         ?.let { OcrConstants.normalizeRtlExtraction(it) }
-                    return@withContext if (!extracted.isNullOrBlank()) {
-                        GeminiOcrResult.Success(extracted)
+                    if (!extracted.isNullOrBlank()) {
+                        return@withContext GeminiOcrResult.Success(extracted)
+                    }
+                    val blockReason = parseBlockReason(bodyString)
+                    return@withContext if (!blockReason.isNullOrBlank()) {
+                        GeminiOcrResult.ApiError(
+                            code = 422,
+                            message = "مواد حفاظتی پالیسی کے تحت روک دیا گیا: $blockReason",
+                            retryable = false
+                        )
                     } else {
                         GeminiOcrResult.EmptyResponse
                     }
@@ -209,6 +218,21 @@ class GeminiOcrClient {
                 }
             }
             if (sb.isEmpty()) null else sb.toString()
+        }.getOrNull()
+    }
+
+    private fun parseBlockReason(body: String): String? {
+        return runCatching {
+            val root = JSONObject(body)
+            val promptReason = root.optJSONObject("promptFeedback")
+                ?.optString("blockReason")
+                ?.takeIf { it.isNotBlank() }
+            if (promptReason != null) return@runCatching promptReason
+            val candidateFinish = root.optJSONArray("candidates")
+                ?.optJSONObject(0)
+                ?.optString("finishReason")
+                ?.takeIf { it == "SAFETY" || it == "RECITATION" || it == "PROHIBITED_CONTENT" }
+            candidateFinish
         }.getOrNull()
     }
 

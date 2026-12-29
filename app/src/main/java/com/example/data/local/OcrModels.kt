@@ -7,8 +7,10 @@ object OcrConstants {
             "Do not translate, correct or add anything. Keep headings, paragraphs and footnotes. " +
             "Mark unreadable words as [؟]. Output only the text."
 
-    const val DEFAULT_MODEL = "gemini-4-hydrogen"
-    const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
+    const val FIREBASE_DEFAULT_MODEL = "gemini-4-hydrogen"
+    const val FIREBASE_FALLBACK_MODEL = "gemini-3.5-flash-lite"
+    const val REST_DEFAULT_MODEL = "gemini-2.5-flash"
+    const val DEFAULT_MODEL = FIREBASE_DEFAULT_MODEL
 
     val FIREBASE_SUPPORTED_MODELS: List<ModelOption> = listOf(
         ModelOption(
@@ -24,7 +26,28 @@ object OcrConstants {
         ModelOption(
             id = "gemini-3.8-flash",
             labelUr = "جیمنائی 3.8 فلیش",
-            descUr = "پیچیدہ نستعلیق اور پرانے نسخوں کے لیے مضبوط متبادل"
+            descUr = "پیچیدہ نستعلیق اور پرانے نسخوں کے لیے اعلیٰ درستگی"
+        )
+    )
+
+    val FIREBASE_SUPPORTED_MODEL_IDS: Set<String> =
+        FIREBASE_SUPPORTED_MODELS.map { it.id }.toSet()
+
+    val REST_API_MODELS: List<ModelOption> = listOf(
+        ModelOption(
+            id = "gemini-2.5-flash",
+            labelUr = "جیمنائی 2.5 فلیش (تجویز کردہ)",
+            descUr = "ذاتی API کلید کے ساتھ اردو، عربی اور فارسی OCR کے لیے تیز اور درست"
+        ),
+        ModelOption(
+            id = "gemini-2.5-flash-lite",
+            labelUr = "جیمنائی 2.5 فلیش لائٹ",
+            descUr = "سب سے تیز رفتار اور کم خرچ آپشن"
+        ),
+        ModelOption(
+            id = "gemini-2.5-pro",
+            labelUr = "جیمنائی 2.5 پرو",
+            descUr = "پیچیدہ نستعلیق اور پرانے نسخوں کے لیے اعلیٰ درستگی"
         )
     )
 
@@ -142,7 +165,7 @@ enum class PageFilter {
 data class SettingsState(
     val useCustomApiKey: Boolean = false,
     val hasApiKey: Boolean = false,
-    val selectedModel: String = OcrConstants.DEFAULT_MODEL,
+    val selectedModel: String = OcrConstants.FIREBASE_DEFAULT_MODEL,
     val fetchedModels: List<String> = emptyList(),
     val delayBetweenPagesSec: Int = 2,
     val maxRetriesPerPage: Int = 3,

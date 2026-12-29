@@ -24,8 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -43,6 +41,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -93,12 +92,10 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(
     settings: SettingsState,
-    userEmail: String?,
     maskedKeyPreview: String,
     connectionTestState: ConnectionTestState,
     onBack: () -> Unit,
-    onSignOut: () -> Unit,
-    onToggleCustomApiKey: (Boolean) -> Unit,
+    onToggleCustomApiKey: (Boolean) -> Unit = {},
     onSaveApiKey: (String) -> Unit,
     onClearApiKey: () -> Unit,
     onTestConnection: (String?) -> Unit,
@@ -160,124 +157,69 @@ fun SettingsScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 0. Google Account & Cloud Sync
-                item(key = "account_section") {
-                    SettingsCard(
-                        icon = Icons.Outlined.AccountCircle,
-                        title = stringResource(R.string.settings_account_section),
-                        description = stringResource(R.string.settings_account_desc)
-                    ) {
-                        if (!userEmail.isNullOrBlank()) {
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(
-                                    text = userEmail,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                        }
-                        OutlinedButton(
-                            onClick = onSignOut,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            ),
-                            border = BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("sign_out_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Logout,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.action_sign_out))
-                        }
-                    }
-                }
-
-                // 1. Gemini Connection (Firebase AI Logic default + optional custom API key)
+                // 1. OCR Engine: Firebase AI Logic (default) or Custom Gemini API Key (OkHttp)
                 item(key = "api_key_section") {
                     SettingsCard(
-                        icon = Icons.Outlined.Key,
+                        icon = if (settings.useCustomApiKey) Icons.Outlined.Key else Icons.Outlined.AutoAwesome,
                         title = stringResource(R.string.settings_api_section),
-                        description = if (settings.useCustomApiKey) {
-                            stringResource(R.string.settings_api_desc)
-                        } else {
-                            stringResource(R.string.settings_firebase_desc)
-                        }
+                        description = stringResource(
+                            if (settings.useCustomApiKey) R.string.settings_api_desc
+                            else R.string.settings_firebase_desc
+                        )
                     ) {
-                        if (!settings.useCustomApiKey) {
-                            StatusBadge(
-                                label = stringResource(R.string.settings_firebase_active_badge),
-                                containerColor = if (isDark) SuccessJade.copy(alpha = 0.28f) else SuccessJadeContainer,
-                                contentColor = if (isDark) SuccessJadeDark else SuccessJade
-                            )
-                        } else {
-                            StatusBadge(
-                                label = if (settings.hasApiKey) {
+                        StatusBadge(
+                            label = when {
+                                !settings.useCustomApiKey ->
+                                    stringResource(R.string.settings_firebase_active_badge)
+                                settings.hasApiKey ->
                                     stringResource(R.string.settings_api_status_saved) +
                                         if (maskedKeyPreview.isNotBlank()) " ($maskedKeyPreview)" else ""
-                                } else {
+                                else ->
                                     stringResource(R.string.settings_api_status_missing)
-                                },
-                                containerColor = if (settings.hasApiKey) {
-                                    if (isDark) SuccessJade.copy(alpha = 0.28f) else SuccessJadeContainer
-                                } else {
-                                    MaterialTheme.colorScheme.errorContainer
-                                },
-                                contentColor = if (settings.hasApiKey) {
-                                    if (isDark) SuccessJadeDark else SuccessJade
-                                } else {
-                                    MaterialTheme.colorScheme.error
-                                }
-                            )
-                        }
+                            },
+                            containerColor = if (settings.isReadyForOcr) {
+                                if (isDark) SuccessJade.copy(alpha = 0.28f) else SuccessJadeContainer
+                            } else {
+                                MaterialTheme.colorScheme.errorContainer
+                            },
+                            contentColor = if (settings.isReadyForOcr) {
+                                if (isDark) SuccessJadeDark else SuccessJade
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            }
+                        )
 
                         Spacer(modifier = Modifier.height(12.dp))
-
-                        // Toggle between built-in keyless Firebase AI Logic and optional personal API key
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggleCustomApiKey(!settings.useCustomApiKey) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onToggleCustomApiKey(!settings.useCustomApiKey) }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.settings_use_custom_key_label),
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.settings_use_custom_key_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Switch(
-                                    checked = settings.useCustomApiKey,
-                                    onCheckedChange = onToggleCustomApiKey,
-                                    modifier = Modifier.testTag("use_custom_api_key_switch")
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = stringResource(R.string.settings_use_custom_key_label),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_use_custom_key_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            Switch(
+                                checked = settings.useCustomApiKey,
+                                onCheckedChange = onToggleCustomApiKey,
+                                modifier = Modifier.testTag("toggle_custom_api_key")
+                            )
                         }
 
                         if (settings.useCustomApiKey) {
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 OutlinedTextField(
                                     value = apiKeyInput,
@@ -376,7 +318,11 @@ fun SettingsScreen(
                             (!settings.useCustomApiKey || settings.hasApiKey || apiKeyInput.isNotBlank())
                         OutlinedButton(
                             enabled = canTest,
-                            onClick = { onTestConnection(apiKeyInput.takeIf { it.isNotBlank() }) },
+                            onClick = {
+                                onTestConnection(
+                                    if (settings.useCustomApiKey) apiKeyInput.takeIf { it.isNotBlank() } else null
+                                )
+                            },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -442,7 +388,12 @@ fun SettingsScreen(
                         title = stringResource(R.string.settings_model_section),
                         description = stringResource(R.string.settings_model_desc)
                     ) {
-                        OcrConstants.FIREBASE_SUPPORTED_MODELS.forEach { option ->
+                        val availablePresets = if (settings.useCustomApiKey) {
+                            OcrConstants.REST_API_MODELS
+                        } else {
+                            OcrConstants.FIREBASE_SUPPORTED_MODELS
+                        }
+                        availablePresets.forEach { option ->
                             val isSelected = settings.selectedModel == option.id
                             Surface(
                                 modifier = Modifier
@@ -538,7 +489,7 @@ fun SettingsScreen(
                                                 Text(stringResource(R.string.settings_custom_model_label))
                                             }
                                         },
-                                        placeholder = { Text(OcrConstants.DEFAULT_MODEL) },
+                                        placeholder = { Text(OcrConstants.REST_DEFAULT_MODEL) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier

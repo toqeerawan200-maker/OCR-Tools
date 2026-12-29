@@ -11,12 +11,9 @@ import com.example.data.local.ExportFormat
 import com.example.data.local.OcrLanguage
 import com.example.data.local.PageEntity
 import com.example.data.local.SettingsState
-import com.example.data.remote.CloudDocument
 import com.example.data.remote.ModelsFetchResult
 import com.example.domain.PdfImportResult
 import com.example.domain.ProcessorState
-import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,10 +22,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -56,14 +51,8 @@ data class ConnectionTestState(
     val errorMessage: String? = null
 )
 
-sealed interface CloudSyncUiState {
-    data object Loading : CloudSyncUiState
-    data class Synced(val count: Int) : CloudSyncUiState
-    data class Error(val message: String) : CloudSyncUiState
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
-class MainViewModel @JvmOverloads constructor(application: Application) : AndroidViewModel(application) {
+class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val container = AppContainer(application)
     private val repository = container.repository
     private val settingsStore = container.settingsStore
@@ -102,22 +91,6 @@ class MainViewModel @JvmOverloads constructor(application: Application) : Androi
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
     )
-
-    val cloudSyncState: StateFlow<CloudSyncUiState> = repository.observeCloudDocuments()
-        .map<List<CloudDocument>, CloudSyncUiState> { CloudSyncUiState.Synced(it.size) }
-        .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val rootError = firestoreError ?: error
-            emit(CloudSyncUiState.Error(rootError.message ?: "کلاؤڈ مطابقت میں خرابی"))
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000L),
-            initialValue = CloudSyncUiState.Loading
-        )
 
     val activeDocument: StateFlow<DocumentEntity?> = _selectedDocId
         .flatMapLatest { id ->
@@ -298,6 +271,12 @@ class MainViewModel @JvmOverloads constructor(application: Application) : Androi
     fun setUseCustomApiKey(enabled: Boolean) {
         settingsStore.setUseCustomApiKey(enabled)
         _connectionTestState.value = ConnectionTestState()
+        val msg = if (enabled) {
+            "ذاتی جیمنائی API کلید (OkHttp) موڈ فعال ہو گیا"
+        } else {
+            "Firebase AI Logic (بغیر کلید) موڈ فعال ہو گیا"
+        }
+        _messages.tryEmit(UiMessage.Text(msg))
     }
 
     fun saveApiKey(rawKey: String) {
@@ -328,21 +307,21 @@ class MainViewModel @JvmOverloads constructor(application: Application) : Androi
     }
 
     fun testConnectionAndFetchModels(overrideKey: String? = null) {
-        val currentSettings = settings.value
-        if (!currentSettings.useCustomApiKey) {
+        val useCustom = settings.value.useCustomApiKey
+        if (!useCustom) {
             viewModelScope.launch {
                 _connectionTestState.value = ConnectionTestState(isTesting = true)
-                when (val res = firebaseGeminiClient.testConnection(currentSettings.selectedModel)) {
+                when (val res = firebaseGeminiClient.testConnection(settings.value.selectedModel)) {
                     is ModelsFetchResult.Success -> {
-                        val respondingModel = res.connectedModelId ?: currentSettings.selectedModel
-                        val msg = if (respondingModel != currentSettings.selectedModel) {
-                            "فائر بیس جیمنائی کنکشن کامیاب! (متبادل تیز ماڈل: $respondingModel)"
+                        val responding = res.connectedModelId ?: settings.value.selectedModel
+                        val message = if (responding != settings.value.selectedModel) {
+                            "کنکشن کامیاب! متبادل ماڈل دستیاب ہے: $responding"
                         } else {
-                            "فائر بیس جیمنائی کنکشن کامیاب! ($respondingModel)"
+                            "Firebase AI Logic کنکشن کامیاب ($responding)"
                         }
                         _connectionTestState.value = ConnectionTestState(
                             isTesting = false,
-                            successMessage = msg
+                            successMessage = message
                         )
                     }
                     is ModelsFetchResult.Error -> {
@@ -401,10 +380,4 @@ class MainViewModel @JvmOverloads constructor(application: Application) : Androi
     fun setPreserveDiacritics(enabled: Boolean) = settingsStore.setPreserveDiacritics(enabled)
 
     fun setPreserveLayout(enabled: Boolean) = settingsStore.setPreserveLayout(enabled)
-
-    fun prepareForSignOut() {
-        ocrProcessor.pause()
-        _selectedDocId.value = null
-        _currentScreen.value = AppScreen.Library
-    }
 }

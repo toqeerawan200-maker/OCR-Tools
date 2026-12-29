@@ -1,24 +1,10 @@
 package com.example.data.local
 
-import com.example.data.remote.CloudDocument
-import com.example.data.remote.CloudSyncRepository
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import java.io.File
 
-class OcrRepository(
-    private val dao: OcrDao,
-    private val cloudSync: CloudSyncRepository? = null
-) {
+class OcrRepository(private val dao: OcrDao) {
     val documents: Flow<List<DocumentEntity>> = dao.observeAllDocuments()
-
-    fun observeCloudDocuments(): Flow<List<CloudDocument>> {
-        val sync = cloudSync ?: return emptyFlow()
-        if (Firebase.auth.currentUser?.uid.isNullOrBlank()) return emptyFlow()
-        return sync.observeCloudDocuments()
-    }
 
     fun observeDocument(docId: Long): Flow<DocumentEntity?> = dao.observeDocument(docId)
 
@@ -56,10 +42,6 @@ class OcrRepository(
             )
         }
         dao.insertPages(pages)
-
-        if (!Firebase.auth.currentUser?.uid.isNullOrBlank()) {
-            cloudSync?.upsertDocument(entity.copy(id = docId))
-        }
         return docId
     }
 
@@ -69,20 +51,11 @@ class OcrRepository(
             val file = File(doc.localPdfPath)
             if (file.exists()) file.delete()
         }
-        if (!Firebase.auth.currentUser?.uid.isNullOrBlank()) {
-            cloudSync?.deleteDocument(doc.id)
-        }
     }
 
     suspend fun updatePageText(docId: Long, pageNumber: Int, text: String) {
         dao.updatePageText(docId, pageNumber, text)
         dao.touchDocument(docId)
-        if (!Firebase.auth.currentUser?.uid.isNullOrBlank()) {
-            val page = dao.getPage(docId, pageNumber)
-            if (page != null) {
-                cloudSync?.upsertPage(docId, page)
-            }
-        }
     }
 
     suspend fun updatePageStatus(
@@ -93,12 +66,6 @@ class OcrRepository(
         attempts: Int
     ) {
         dao.updatePageStatus(docId, pageNumber, status.name, errorMessage, attempts)
-        if (status == PageStatus.FAILED && !Firebase.auth.currentUser?.uid.isNullOrBlank()) {
-            val page = dao.getPage(docId, pageNumber)
-            if (page != null) {
-                cloudSync?.upsertPage(docId, page)
-            }
-        }
     }
 
     suspend fun savePageResult(
@@ -108,12 +75,6 @@ class OcrRepository(
         attempts: Int
     ) {
         dao.savePageResult(docId, pageNumber, text, PageStatus.COMPLETED.name, attempts)
-        if (!Firebase.auth.currentUser?.uid.isNullOrBlank()) {
-            val page = dao.getPage(docId, pageNumber)
-            if (page != null) {
-                cloudSync?.upsertPage(docId, page)
-            }
-        }
     }
 
     suspend fun syncDocumentCounters(
@@ -147,12 +108,6 @@ class OcrRepository(
                 failedPages = failed,
                 lastError = lastError
             )
-        }
-        if (!Firebase.auth.currentUser?.uid.isNullOrBlank()) {
-            val updatedDoc = dao.getDocumentById(docId)
-            if (updatedDoc != null) {
-                cloudSync?.upsertDocument(updatedDoc)
-            }
         }
     }
 

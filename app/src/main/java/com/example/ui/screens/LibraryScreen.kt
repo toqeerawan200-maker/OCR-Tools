@@ -325,15 +325,15 @@ private fun ExtractionOptionsCard(
     onOpenSettings: () -> Unit
 ) {
     val isDark = isSystemInDarkTheme()
-    val engineContainer = if (!settings.useCustomApiKey) {
+    val engineContainer = if (settings.isReadyForOcr) {
         if (isDark) SuccessJade.copy(alpha = 0.25f) else SuccessJadeContainer
     } else {
-        MaterialTheme.colorScheme.primaryContainer
+        MaterialTheme.colorScheme.errorContainer
     }
-    val engineContent = if (!settings.useCustomApiKey) {
+    val engineContent = if (settings.isReadyForOcr) {
         if (isDark) SuccessJadeDark else SuccessJade
     } else {
-        MaterialTheme.colorScheme.primary
+        MaterialTheme.colorScheme.error
     }
 
     Surface(
@@ -384,15 +384,19 @@ private fun ExtractionOptionsCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = if (!settings.useCustomApiKey) Icons.Outlined.AutoAwesome else Icons.Outlined.Key,
+                            imageVector = if (settings.useCustomApiKey) Icons.Outlined.Key
+                            else Icons.Outlined.AutoAwesome,
                             contentDescription = null,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = stringResource(
-                                if (!settings.useCustomApiKey) R.string.firebase_ai_ready_pill
-                                else R.string.custom_key_ready_pill
+                                when {
+                                    !settings.useCustomApiKey -> R.string.firebase_ai_ready_pill
+                                    settings.hasApiKey -> R.string.api_key_ready_pill
+                                    else -> R.string.api_key_missing_pill
+                                }
                             ),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold

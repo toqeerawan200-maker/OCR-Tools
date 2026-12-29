@@ -45,8 +45,9 @@
     <string name="option_preserve_diacritics_desc">عربی، قرآنی یا کلاسیکی اردو کے زبر، زیر، پیش</string>
     <string name="option_preserve_layout">سرخیاں اور حواشی محفوظ رکھیں</string>
     <string name="option_preserve_layout_desc">اصل پیراگراف، عنوان اور حاشیے برقرار رہیں</string>
-    <string name="firebase_ai_ready_pill">فائر بیس AI فعال</string>
-    <string name="custom_key_ready_pill">ذاتی API کلید</string>
+    <string name="firebase_ai_ready_pill">Firebase AI تیار</string>
+    <string name="api_key_ready_pill">API کلید محفوظ</string>
+    <string name="api_key_missing_pill">API کلید درکار</string>
     <string name="export_language_hint">ایکسپورٹ زبان و سمت: %1$s (RTL)</string>
 
     <!-- Status Labels -->
@@ -98,12 +99,12 @@
 
     <!-- Settings -->
     <string name="settings_title">ترتیبات</string>
-    <string name="settings_api_section">جیمنائی API اور کنکشن</string>
-    <string name="settings_firebase_active_badge">فائر بیس AI لاجک فعال ہے (کوئی API کلید درکار نہیں)</string>
-    <string name="settings_firebase_desc">ایپ اب بلٹ ان فائر بیس AI لاجک کے ذریعے جیمنائی استعمال کرتی ہے۔ آپ فوراً پی ڈی ایف سے متن نکال سکتے ہیں۔</string>
-    <string name="settings_use_custom_key_label">اپنی API کلید استعمال کریں (اختیاری)</string>
-    <string name="settings_use_custom_key_desc">اگر آپ فائر بیس کے بجائے اپنی ذاتی جیمنائی کلید استعمال کرنا چاہیں تو اسے آن کریں۔</string>
-    <string name="settings_api_desc">آپ کی کلید صرف آپ کے فون پر اینڈرائیڈ کی اسٹور (AES-GCM) کے ذریعے محفوظ رکھی جاتی ہے اور کہیں hardcoded نہیں ہے۔</string>
+    <string name="settings_api_section">OCR انجن اور کنکشن</string>
+    <string name="settings_firebase_active_badge">Firebase AI Logic فعال (بغیر API کلید)</string>
+    <string name="settings_firebase_desc">ایپ بطورِ ڈیفالٹ محفوظ Firebase AI Logic اور App Check کے ذریعے بغیر کسی API کلید کے کام کرتی ہے۔</string>
+    <string name="settings_use_custom_key_label">اپنی ذاتی API کلید استعمال کریں (OkHttp)</string>
+    <string name="settings_use_custom_key_desc">اگر آپ براہِ راست اپنی جیمنائی API کلید استعمال کرنا چاہیں تو اسے فعال کریں۔</string>
+    <string name="settings_api_desc">آپ کی ذاتی API کلید صرف آپ کے فون پر اینڈرائیڈ کی اسٹور (AES-GCM) سے محفوظ رکھی جاتی ہے۔</string>
     <string name="settings_api_label">API کلید</string>
     <string name="settings_api_placeholder">AIza…</string>
     <string name="settings_api_show">کلید دکھائیں</string>
@@ -116,12 +117,6 @@
     <string name="settings_test_connection">کنکشن چیک کریں</string>
     <string name="settings_test_success">کنکشن کامیاب! %1$d ماڈلز دستیاب ہیں</string>
     <string name="settings_test_failed">کنکشن ناکام: %1$s</string>
-    <string name="auth_welcome_desc">اپنے پی ڈی ایف سے نکالے گئے اردو، عربی اور فارسی متن کو محفوظ اور تمام آلات پر ہم آہنگ رکھنے کے لیے گوگل اکاؤنٹ سے سائن ان کریں۔</string>
-    <string name="auth_sign_in_google">گوگل کے ساتھ سائن ان کریں</string>
-    <string name="auth_privacy_hint">آپ کی اصل پی ڈی ایف فائلیں صرف آپ کے فون پر رہتی ہیں اور کہیں اپ لوڈ نہیں ہوتیں۔</string>
-    <string name="settings_account_section">گوگل اکاؤنٹ اور کلاؤڈ مطابقت</string>
-    <string name="settings_account_desc">آپ کا نکالا گیا اور ترمیم شدہ متن خودکار طور پر فائر اسٹور میں محفوظ ہوتا رہتا ہے۔</string>
-    <string name="action_sign_out">سائن آؤٹ</string>
 
     <string name="settings_model_section">جیمنائی ماڈل</string>
     <string name="settings_model_desc">پی ڈی ایف صفحات پڑھنے کے لیے ماڈل منتخب کریں۔</string>

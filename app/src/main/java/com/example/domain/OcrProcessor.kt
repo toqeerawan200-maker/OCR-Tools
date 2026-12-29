@@ -90,9 +90,9 @@ class OcrProcessor(
         includeFailed: Boolean
     ) {
         val currentSettings = settingsStore.settings.value
-        val useCustomKey = currentSettings.useCustomApiKey
-        val apiKey = if (useCustomKey) settingsStore.getApiKey() else ""
-        if (useCustomKey && apiKey.isBlank()) {
+        val useCustomApiKey = currentSettings.useCustomApiKey
+        val apiKey = if (useCustomApiKey) settingsStore.getApiKey() else ""
+        if (useCustomApiKey && apiKey.isBlank()) {
             _state.value = ProcessorState(
                 activeDocumentId = docId,
                 isRunning = false,
@@ -182,7 +182,7 @@ class OcrProcessor(
                     }
 
                     attempts += 1
-                    val ocrResult = if (useCustomKey) {
+                    val ocrResult = if (useCustomApiKey) {
                         geminiClient.transcribePage(apiKey, modelId, jpegBytes, activePrompt)
                     } else {
                         firebaseGeminiClient.transcribePage(modelId, jpegBytes, activePrompt)

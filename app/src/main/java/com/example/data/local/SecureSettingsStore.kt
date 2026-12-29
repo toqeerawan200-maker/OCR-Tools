@@ -14,9 +14,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Stores app settings and (when optional custom-key mode is used) encrypts the user's
- * Gemini API key at rest using Android Keystore (AES-256-GCM).
- * By default, Firebase AI Logic is used so no API key is required.
+ * Stores app settings and encrypts the user's Gemini API key at rest
+ * using Android Keystore (AES-256-GCM).
  */
 class SecureSettingsStore(context: Context) {
     private val securePrefs = context.applicationContext.getSharedPreferences(
@@ -32,13 +31,24 @@ class SecureSettingsStore(context: Context) {
     val settings: StateFlow<SettingsState> = _settings.asStateFlow()
 
     private fun loadSettings(): SettingsState {
-        val useCustom = appPrefs.getBoolean(KEY_USE_CUSTOM_API_KEY, false)
-        val rawModel = appPrefs.getString(KEY_MODEL, OcrConstants.DEFAULT_MODEL)
-            ?.takeIf { it.isNotBlank() } ?: OcrConstants.DEFAULT_MODEL
-        val model = if (!useCustom && rawModel !in FIREBASE_MODEL_IDS) {
-            OcrConstants.DEFAULT_MODEL
+        val useCustomApiKey = appPrefs.getBoolean(KEY_USE_CUSTOM_API_KEY, false)
+        val defaultForMode = if (useCustomApiKey) {
+            OcrConstants.REST_DEFAULT_MODEL
         } else {
-            rawModel
+            OcrConstants.FIREBASE_DEFAULT_MODEL
+        }
+        val rawModel = appPrefs.getString(KEY_MODEL, defaultForMode)
+            ?.takeIf { it.isNotBlank() } ?: defaultForMode
+        val model = when {
+            !useCustomApiKey && rawModel !in OcrConstants.FIREBASE_SUPPORTED_MODEL_IDS -> {
+                appPrefs.edit().putString(KEY_MODEL, OcrConstants.FIREBASE_DEFAULT_MODEL).apply()
+                OcrConstants.FIREBASE_DEFAULT_MODEL
+            }
+            useCustomApiKey && rawModel in OcrConstants.FIREBASE_SUPPORTED_MODEL_IDS -> {
+                appPrefs.edit().putString(KEY_MODEL, OcrConstants.REST_DEFAULT_MODEL).apply()
+                OcrConstants.REST_DEFAULT_MODEL
+            }
+            else -> rawModel
         }
         val fetched = appPrefs.getString(KEY_FETCHED_MODELS, "")
             .orEmpty()
@@ -59,7 +69,7 @@ class SecureSettingsStore(context: Context) {
         val preserveDiacritics = appPrefs.getBoolean(KEY_PRESERVE_DIACRITICS, false)
         val preserveLayout = appPrefs.getBoolean(KEY_PRESERVE_LAYOUT, true)
         return SettingsState(
-            useCustomApiKey = useCustom,
+            useCustomApiKey = useCustomApiKey,
             hasApiKey = getApiKey().isNotBlank(),
             selectedModel = model,
             fetchedModels = fetched,
@@ -70,21 +80,6 @@ class SecureSettingsStore(context: Context) {
             ocrLanguage = ocrLanguage,
             preserveDiacritics = preserveDiacritics,
             preserveLayout = preserveLayout
-        )
-    }
-
-    fun setUseCustomApiKey(enabled: Boolean) {
-        appPrefs.edit().putBoolean(KEY_USE_CUSTOM_API_KEY, enabled).apply()
-        val currentModel = _settings.value.selectedModel
-        val resolvedModel = if (!enabled && currentModel !in FIREBASE_MODEL_IDS) {
-            appPrefs.edit().putString(KEY_MODEL, OcrConstants.DEFAULT_MODEL).apply()
-            OcrConstants.DEFAULT_MODEL
-        } else {
-            currentModel
-        }
-        _settings.value = _settings.value.copy(
-            useCustomApiKey = enabled,
-            selectedModel = resolvedModel
         )
     }
 
@@ -125,6 +120,25 @@ class SecureSettingsStore(context: Context) {
             .remove(KEY_API_IV)
             .apply()
         _settings.value = _settings.value.copy(hasApiKey = false)
+    }
+
+    fun setUseCustomApiKey(enabled: Boolean) {
+        val currentModel = _settings.value.selectedModel
+        val nextModel = when {
+            enabled && currentModel in OcrConstants.FIREBASE_SUPPORTED_MODEL_IDS ->
+                OcrConstants.REST_DEFAULT_MODEL
+            !enabled && currentModel !in OcrConstants.FIREBASE_SUPPORTED_MODEL_IDS ->
+                OcrConstants.FIREBASE_DEFAULT_MODEL
+            else -> currentModel
+        }
+        appPrefs.edit()
+            .putBoolean(KEY_USE_CUSTOM_API_KEY, enabled)
+            .putString(KEY_MODEL, nextModel)
+            .apply()
+        _settings.value = _settings.value.copy(
+            useCustomApiKey = enabled,
+            selectedModel = nextModel
+        )
     }
 
     fun setSelectedModel(modelId: String) {
@@ -199,8 +213,6 @@ class SecureSettingsStore(context: Context) {
     }
 
     companion object {
-        private val FIREBASE_MODEL_IDS = OcrConstants.FIREBASE_SUPPORTED_MODELS.map { it.id }.toSet()
-
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "matn_nigar_gemini_api_key_v1"
         private const val AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding"
@@ -209,9 +221,9 @@ class SecureSettingsStore(context: Context) {
         private const val SECURE_PREFS_NAME = "secure_gemini_prefs"
         private const val APP_PREFS_NAME = "matn_nigar_settings"
 
-        private const val KEY_USE_CUSTOM_API_KEY = "use_custom_api_key"
         private const val KEY_API_CIPHER = "api_key_cipher"
         private const val KEY_API_IV = "api_key_iv"
+        private const val KEY_USE_CUSTOM_API_KEY = "use_custom_api_key"
         private const val KEY_MODEL = "selected_model"
         private const val KEY_FETCHED_MODELS = "fetched_models"
         private const val KEY_DELAY_SEC = "delay_between_pages_sec"

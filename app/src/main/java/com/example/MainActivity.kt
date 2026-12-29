@@ -15,95 +15,41 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.local.ExportFormat
 import com.example.ui.AppScreen
 import com.example.ui.MainViewModel
 import com.example.ui.UiMessage
-import com.example.ui.auth.signOutUser
-import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DocumentEditorScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.MatnNigarTheme
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Configure Firebase App Check with launch intent before any UI, ViewModel, or Firebase access
+        // Configure Firebase App Check with launch intent before UI, ViewModels, or Firebase calls
         configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {
             MatnNigarTheme {
-                AppAuthGate(application = application)
+                MatnNigarApp()
             }
         }
     }
 }
 
 @Composable
-private fun AppAuthGate(application: android.app.Application) {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-        }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose {
-            Firebase.auth.removeAuthStateListener(listener)
-        }
-    }
-
-    if (currentUser == null) {
-        AuthScreen(
-            onAuthSuccess = {
-                currentUser = Firebase.auth.currentUser
-            }
-        )
-    } else {
-        val uid = currentUser!!.uid
-        val userEmail = currentUser?.email
-        key(uid) {
-            val vm: MainViewModel = viewModel(
-                key = uid,
-                factory = ViewModelProvider.AndroidViewModelFactory.getInstance(application)
-            )
-            MatnNigarApp(
-                viewModel = vm,
-                userEmail = userEmail
-            )
-        }
-    }
-}
-
-@Composable
-private fun MatnNigarApp(
-    viewModel: MainViewModel,
-    userEmail: String?
-) {
-    val context = LocalContext.current
-    val credentialManager = remember(context) { CredentialManager.create(context) }
-
+private fun MatnNigarApp(viewModel: MainViewModel = viewModel()) {
     val currentScreen by viewModel.currentScreen.collectAsStateWithLifecycle()
     val documents by viewModel.documents.collectAsStateWithLifecycle()
     val activeDocument by viewModel.activeDocument.collectAsStateWithLifecycle()
@@ -223,17 +169,9 @@ private fun MatnNigarApp(
                 is AppScreen.Settings -> {
                     SettingsScreen(
                         settings = settings,
-                        userEmail = userEmail,
                         maskedKeyPreview = viewModel.getApiKeyMaskedPreview(),
                         connectionTestState = connectionTestState,
                         onBack = { viewModel.navigateToLibrary() },
-                        onSignOut = {
-                            viewModel.prepareForSignOut()
-                            signOutUser(
-                                credentialManager = credentialManager,
-                                scope = coroutineScope
-                            )
-                        },
                         onToggleCustomApiKey = { enabled -> viewModel.setUseCustomApiKey(enabled) },
                         onSaveApiKey = { key -> viewModel.saveApiKey(key) },
                         onClearApiKey = { viewModel.clearApiKey() },
