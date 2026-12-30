@@ -12,8 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -59,9 +65,14 @@ private fun MatnNigarApp(viewModel: MainViewModel = viewModel()) {
     val isImporting by viewModel.isImporting.collectAsStateWithLifecycle()
     val isExporting by viewModel.isExporting.collectAsStateWithLifecycle()
     val connectionTestState by viewModel.connectionTestState.collectAsStateWithLifecycle()
+    val importErrorDialog by viewModel.importErrorDialog.collectAsStateWithLifecycle()
+    val crashLogText by viewModel.crashLogText.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+    val copiedMsg = stringResource(R.string.action_copied)
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { msg ->
@@ -76,7 +87,11 @@ private fun MatnNigarApp(viewModel: MainViewModel = viewModel()) {
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            viewModel.importPdf(uri)
+            try {
+                viewModel.importPdf(uri)
+            } catch (t: Throwable) {
+                viewModel.reportUiError("MainActivity.pdfPickerResult", t)
+            }
         }
     }
 
@@ -84,17 +99,35 @@ private fun MatnNigarApp(viewModel: MainViewModel = viewModel()) {
     val txtExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(ExportFormat.TXT.mimeType)
     ) { uri ->
-        if (uri != null) viewModel.executePendingExport(uri)
+        if (uri != null) {
+            try {
+                viewModel.executePendingExport(uri)
+            } catch (t: Throwable) {
+                viewModel.reportUiError("MainActivity.txtExport", t)
+            }
+        }
     }
     val docxExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(ExportFormat.DOCX.mimeType)
     ) { uri ->
-        if (uri != null) viewModel.executePendingExport(uri)
+        if (uri != null) {
+            try {
+                viewModel.executePendingExport(uri)
+            } catch (t: Throwable) {
+                viewModel.reportUiError("MainActivity.docxExport", t)
+            }
+        }
     }
     val epubExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(ExportFormat.EPUB.mimeType)
     ) { uri ->
-        if (uri != null) viewModel.executePendingExport(uri)
+        if (uri != null) {
+            try {
+                viewModel.executePendingExport(uri)
+            } catch (t: Throwable) {
+                viewModel.reportUiError("MainActivity.epubExport", t)
+            }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -110,7 +143,13 @@ private fun MatnNigarApp(viewModel: MainViewModel = viewModel()) {
                         processorState = processorState,
                         isImporting = isImporting,
                         isExporting = isExporting,
-                        onPickPdf = { pdfPickerLauncher.launch(arrayOf("application/pdf")) },
+                        onPickPdf = {
+                            try {
+                                pdfPickerLauncher.launch(arrayOf("application/pdf"))
+                            } catch (t: Throwable) {
+                                viewModel.reportUiError("MainActivity.launchPdfPicker", t)
+                            }
+                        },
                         onSelectLanguage = { lang -> viewModel.setOcrLanguage(lang) },
                         onToggleDiacritics = { enabled -> viewModel.setPreserveDiacritics(enabled) },
                         onToggleLayout = { enabled -> viewModel.setPreserveLayout(enabled) },
@@ -171,6 +210,7 @@ private fun MatnNigarApp(viewModel: MainViewModel = viewModel()) {
                         settings = settings,
                         maskedKeyPreview = viewModel.getApiKeyMaskedPreview(),
                         connectionTestState = connectionTestState,
+                        crashLogText = crashLogText,
                         onBack = { viewModel.navigateToLibrary() },
                         onToggleCustomApiKey = { enabled -> viewModel.setUseCustomApiKey(enabled) },
                         onSaveApiKey = { key -> viewModel.saveApiKey(key) },
@@ -180,10 +220,38 @@ private fun MatnNigarApp(viewModel: MainViewModel = viewModel()) {
                         onSetDelay = { sec -> viewModel.setDelayBetweenPagesSec(sec) },
                         onSetMaxRetries = { retries -> viewModel.setMaxRetriesPerPage(retries) },
                         onSetFont = { font -> viewModel.setEditorFont(font) },
-                        onSetTextSize = { size -> viewModel.setEditorTextSizeSp(size) }
+                        onSetTextSize = { size -> viewModel.setEditorTextSizeSp(size) },
+                        onRefreshCrashLog = { viewModel.refreshCrashLog() },
+                        onClearCrashLog = { viewModel.clearCrashLog() },
+                        onNotify = { text ->
+                            coroutineScope.launch { snackbarHostState.showSnackbar(text) }
+                        }
                     )
                 }
             }
+        }
+
+        importErrorDialog?.let { errorMsg ->
+            AlertDialog(
+                onDismissRequest = { viewModel.dismissImportErrorDialog() },
+                title = { Text(stringResource(R.string.import_error_dialog_title)) },
+                text = { Text(errorMsg) },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.dismissImportErrorDialog() }) {
+                        Text(stringResource(R.string.action_close))
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(errorMsg))
+                            coroutineScope.launch { snackbarHostState.showSnackbar(copiedMsg) }
+                        }
+                    ) {
+                        Text(stringResource(R.string.action_copy))
+                    }
+                }
+            )
         }
 
         SnackbarHost(

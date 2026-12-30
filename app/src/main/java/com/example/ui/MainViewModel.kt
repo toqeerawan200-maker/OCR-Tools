@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
+import com.example.data.local.CrashLogStore
 import com.example.data.local.DocumentEntity
 import com.example.data.local.EditorFont
 import com.example.data.local.ExportFormat
@@ -14,6 +15,8 @@ import com.example.data.local.SettingsState
 import com.example.data.remote.ModelsFetchResult
 import com.example.domain.PdfImportResult
 import com.example.domain.ProcessorState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,6 +79,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _connectionTestState = MutableStateFlow(ConnectionTestState())
     val connectionTestState: StateFlow<ConnectionTestState> = _connectionTestState.asStateFlow()
 
+    private val _importErrorDialog = MutableStateFlow<String?>(null)
+    val importErrorDialog: StateFlow<String?> = _importErrorDialog.asStateFlow()
+
+    private val _crashLogText = MutableStateFlow("")
+    val crashLogText: StateFlow<String> = _crashLogText.asStateFlow()
+
     private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 8)
     val messages: SharedFlow<UiMessage> = _messages.asSharedFlow()
 
@@ -115,8 +124,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         // Recover cleanly from any process kill / interruption during previous OCR session
         viewModelScope.launch {
-            repository.resetInterruptedJobs()
+            runCatching { repository.resetInterruptedJobs() }
         }
+        refreshCrashLog()
+    }
+
+    fun refreshCrashLog() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _crashLogText.value = CrashLogStore.readLog(getApplication())
+        }
+    }
+
+    fun clearCrashLog() {
+        viewModelScope.launch(Dispatchers.IO) {
+            CrashLogStore.clearLog(getApplication())
+            _crashLogText.value = ""
+            _messages.tryEmit(UiMessage.Text("کریش لاگ صاف کر دیا گیا"))
+        }
+    }
+
+    fun dismissImportErrorDialog() {
+        _importErrorDialog.value = null
+    }
+
+    fun reportUiError(source: String, throwable: Throwable) {
+        if (throwable is OutOfMemoryError) System.gc()
+        CrashLogStore.recordError(getApplication(), source, throwable)
+        refreshCrashLog()
+        val msg = throwable.localizedMessage?.takeIf { it.isNotBlank() }
+            ?: throwable.javaClass.simpleName
+        _importErrorDialog.value = msg
+        _messages.tryEmit(UiMessage.Text("خرابی: $msg"))
     }
 
     fun navigateToLibrary() {
@@ -125,6 +163,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun navigateToSettings() {
         _connectionTestState.value = ConnectionTestState()
+        refreshCrashLog()
         _currentScreen.value = AppScreen.Settings
     }
 
@@ -137,52 +176,94 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_isImporting.value) return
         viewModelScope.launch {
             _isImporting.value = true
-            when (val result = pdfRenderer.importPdf(uri)) {
-                is PdfImportResult.Success -> {
-                    val info = result.info
-                    val docId = repository.createDocumentWithPages(
-                        title = info.title,
-                        originalFileName = info.originalFileName,
-                        localPdfPath = info.localPath,
-                        totalPages = info.pageCount,
-                        modelUsed = settings.value.selectedModel
-                    )
-                    _isImporting.value = false
-                    _messages.tryEmit(UiMessage.Text("دستاویز شامل ہو گئی (${info.pageCount} صفحات)"))
-                    openDocument(docId)
-                    if (settings.value.isReadyForOcr) {
-                        ocrProcessor.startOrResume(docId, includeFailed = true)
-                    } else {
-                        _messages.tryEmit(UiMessage.Text("پروسیسنگ کے لیے ترتیبات میں API کلید درج کریں۔"))
+            try {
+                when (val result = pdfRenderer.importPdf(uri)) {
+                    is PdfImportResult.Success -> {
+                        val info = result.info
+                        val docId = repository.createDocumentWithPages(
+                            title = info.title,
+                            originalFileName = info.originalFileName,
+                            localPdfPath = info.localPath,
+                            totalPages = info.pageCount,
+                            modelUsed = settings.value.selectedModel
+                        )
+                        _isImporting.value = false
+                        _messages.tryEmit(UiMessage.Text("دستاویز شامل ہو گئی (${info.pageCount} صفحات)"))
+                        openDocument(docId)
+                        if (settings.value.isReadyForOcr) {
+                            try {
+                                ocrProcessor.startOrResume(docId, includeFailed = true)
+                            } catch (ce: CancellationException) {
+                                throw ce
+                            } catch (t: Throwable) {
+                                reportUiError("MainViewModel.startOcrAfterImport", t)
+                            }
+                        } else {
+                            _messages.tryEmit(UiMessage.Text("پروسیسنگ کے لیے ترتیبات میں API کلید درج کریں۔"))
+                        }
+                    }
+                    PdfImportResult.PasswordProtected -> {
+                        _isImporting.value = false
+                        val msg = "یہ پی ڈی ایف پاس ورڈ سے محفوظ ہے اور اسے نہیں کھولا جا سکا"
+                        _importErrorDialog.value = msg
+                        _messages.tryEmit(UiMessage.Text(msg))
+                    }
+                    PdfImportResult.EmptyPdf -> {
+                        _isImporting.value = false
+                        val msg = "منتخب پی ڈی ایف میں کوئی صفحہ نہیں ملا"
+                        _importErrorDialog.value = msg
+                        _messages.tryEmit(UiMessage.Text(msg))
+                    }
+                    is PdfImportResult.Error -> {
+                        _isImporting.value = false
+                        val msg = "پی ڈی ایف کھولنے میں خرابی: ${result.message}"
+                        _importErrorDialog.value = msg
+                        _messages.tryEmit(UiMessage.Text(msg))
+                        refreshCrashLog()
                     }
                 }
-                PdfImportResult.PasswordProtected -> {
-                    _isImporting.value = false
-                    _messages.tryEmit(UiMessage.Text("یہ پی ڈی ایف پاس ورڈ سے محفوظ ہے اور اسے نہیں کھولا جا سکا"))
-                }
-                PdfImportResult.EmptyPdf -> {
-                    _isImporting.value = false
-                    _messages.tryEmit(UiMessage.Text("منتخب پی ڈی ایف میں کوئی صفحہ نہیں ملا"))
-                }
-                is PdfImportResult.Error -> {
-                    _isImporting.value = false
-                    _messages.tryEmit(UiMessage.Text("پی ڈی ایف کھولنے میں خرابی: ${result.message}"))
-                }
+            } catch (ce: CancellationException) {
+                _isImporting.value = false
+                throw ce
+            } catch (oom: OutOfMemoryError) {
+                _isImporting.value = false
+                System.gc()
+                CrashLogStore.recordError(getApplication(), "MainViewModel.importPdf(OOM)", oom)
+                refreshCrashLog()
+                val msg = "پی ڈی ایف امپورٹ کرنے کے لیے میموری کم پڑ گئی۔ چھوٹی فائل منتخب کریں۔"
+                _importErrorDialog.value = msg
+                _messages.tryEmit(UiMessage.Text(msg))
+            } catch (t: Throwable) {
+                _isImporting.value = false
+                CrashLogStore.recordError(getApplication(), "MainViewModel.importPdf", t)
+                refreshCrashLog()
+                val detail = t.localizedMessage?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
+                val msg = "پی ڈی ایف امپورٹ کرنے میں خرابی: $detail"
+                _importErrorDialog.value = msg
+                _messages.tryEmit(UiMessage.Text(msg))
+            } finally {
+                _isImporting.value = false
             }
         }
     }
 
     fun deleteDocument(doc: DocumentEntity) {
         viewModelScope.launch {
-            if (processorState.value.activeDocumentId == doc.id) {
-                ocrProcessor.pause()
+            try {
+                if (processorState.value.activeDocumentId == doc.id) {
+                    ocrProcessor.pause()
+                }
+                repository.deleteDocument(doc)
+                if (_selectedDocId.value == doc.id) {
+                    _selectedDocId.value = null
+                    _currentScreen.value = AppScreen.Library
+                }
+                _messages.tryEmit(UiMessage.Text("دستاویز حذف کر دی گئی"))
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                reportUiError("MainViewModel.deleteDocument", t)
             }
-            repository.deleteDocument(doc)
-            if (_selectedDocId.value == doc.id) {
-                _selectedDocId.value = null
-                _currentScreen.value = AppScreen.Library
-            }
-            _messages.tryEmit(UiMessage.Text("دستاویز حذف کر دی گئی"))
         }
     }
 
@@ -192,11 +273,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             navigateToSettings()
             return
         }
-        ocrProcessor.startOrResume(docId, includeFailed = retryFailed)
+        try {
+            ocrProcessor.startOrResume(docId, includeFailed = retryFailed)
+        } catch (t: Throwable) {
+            reportUiError("MainViewModel.startOrResumeProcessing", t)
+        }
     }
 
     fun pauseProcessing() {
-        ocrProcessor.pause()
+        runCatching { ocrProcessor.pause() }
     }
 
     fun retrySinglePage(docId: Long, pageNumber: Int) {
@@ -205,7 +290,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             navigateToSettings()
             return
         }
-        ocrProcessor.retrySinglePage(docId, pageNumber)
+        try {
+            ocrProcessor.retrySinglePage(docId, pageNumber)
+        } catch (t: Throwable) {
+            reportUiError("MainViewModel.retrySinglePage", t)
+        }
     }
 
     fun clearProcessorError() {
@@ -214,7 +303,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun savePageText(docId: Long, pageNumber: Int, newText: String) {
         viewModelScope.launch {
-            repository.updatePageText(docId, pageNumber, newText)
+            runCatching {
+                repository.updatePageText(docId, pageNumber, newText)
+            }.onFailure { t ->
+                CrashLogStore.recordError(getApplication(), "MainViewModel.savePageText", t)
+            }
         }
     }
 
@@ -243,26 +336,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         pendingExport = null
         viewModelScope.launch {
             _isExporting.value = true
-            val doc = repository.getDocumentById(req.documentId)
-            if (doc == null) {
+            try {
+                val doc = repository.getDocumentById(req.documentId)
+                if (doc == null) {
+                    _isExporting.value = false
+                    _messages.tryEmit(UiMessage.Text("دستاویز نہیں ملی"))
+                    return@launch
+                }
+                val pages = repository.getPagesOnce(req.documentId)
+                val result = exportManager.export(
+                    uri = targetUri,
+                    format = req.format,
+                    document = doc,
+                    pages = pages,
+                    includePageMarkers = req.includePageMarkers,
+                    language = req.language
+                )
+                result.onSuccess {
+                    _messages.tryEmit(UiMessage.Text("فائل کامیابی سے محفوظ ہو گئی (${req.format.extension.uppercase()})"))
+                }.onFailure { err ->
+                    refreshCrashLog()
+                    _messages.tryEmit(UiMessage.Text("ایکسپورٹ میں خرابی: ${err.localizedMessage ?: "نامعلوم"}"))
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                reportUiError("MainViewModel.executePendingExport", t)
+            } finally {
                 _isExporting.value = false
-                _messages.tryEmit(UiMessage.Text("دستاویز نہیں ملی"))
-                return@launch
-            }
-            val pages = repository.getPagesOnce(req.documentId)
-            val result = exportManager.export(
-                uri = targetUri,
-                format = req.format,
-                document = doc,
-                pages = pages,
-                includePageMarkers = req.includePageMarkers,
-                language = req.language
-            )
-            _isExporting.value = false
-            result.onSuccess {
-                _messages.tryEmit(UiMessage.Text("فائل کامیابی سے محفوظ ہو گئی (${req.format.extension.uppercase()})"))
-            }.onFailure { err ->
-                _messages.tryEmit(UiMessage.Text("ایکسپورٹ میں خرابی: ${err.localizedMessage ?: "نامعلوم"}"))
             }
         }
     }
@@ -286,8 +387,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         settingsStore.saveApiKey(trimmed)
-        _connectionTestState.value = ConnectionTestState()
-        _messages.tryEmit(UiMessage.Text("API کلید محفوظ طریقے سے محفوظ کر لی گئی"))
+            .onSuccess {
+                _connectionTestState.value = ConnectionTestState()
+                _messages.tryEmit(UiMessage.Text("API کلید محفوظ طریقے سے محفوظ کر لی گئی"))
+            }
+            .onFailure { t ->
+                CrashLogStore.recordError(getApplication(), "MainViewModel.saveApiKey", t)
+                refreshCrashLog()
+                _messages.tryEmit(UiMessage.Text("API کلید محفوظ نہیں ہو سکی: ${t.localizedMessage ?: t.javaClass.simpleName}"))
+            }
     }
 
     fun clearApiKey() {

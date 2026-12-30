@@ -32,7 +32,7 @@ class ExportManager(private val context: Context) {
         includePageMarkers: Boolean,
         language: OcrLanguage = OcrLanguage.AUTO
     ): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val sortedPages = pages.sortedBy { it.pageNumber }
             val out = context.contentResolver.openOutputStream(uri)
                 ?: throw IllegalStateException("فائل لکھنے کے لیے نہیں کھل سکی")
@@ -43,6 +43,16 @@ class ExportManager(private val context: Context) {
                     ExportFormat.EPUB -> writeEpub(stream, document, sortedPages, includePageMarkers, language)
                 }
             }
+            Result.success(Unit)
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            if (t is OutOfMemoryError) System.gc()
+            com.example.data.local.CrashLogStore.recordError(context, "ExportManager.export(${format.name})", t)
+            Result.failure(
+                if (t is Exception) t
+                else RuntimeException(t.localizedMessage ?: "ایکسپورٹ کے لیے میموری کم پڑ گئی", t)
+            )
         }
     }
 

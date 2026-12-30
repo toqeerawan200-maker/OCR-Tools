@@ -61,11 +61,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -130,12 +132,12 @@ fun DocumentEditorScreen(
 
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
-    var showExportDialog by remember { mutableStateOf(false) }
-    var viewAllMode by rememberSaveable { mutableStateOf(false) }
-    var selectedPageNumber by rememberSaveable { mutableIntStateOf(1) }
-    var activeFilter by rememberSaveable { mutableStateOf(PageFilter.ALL) }
-
     val docId = document?.id
+    var showExportDialog by remember { mutableStateOf(false) }
+    var viewAllMode by rememberSaveable(docId) { mutableStateOf(false) }
+    var selectedPageNumber by rememberSaveable(docId) { mutableIntStateOf(1) }
+    var activeFilter by rememberSaveable(docId) { mutableStateOf(PageFilter.ALL) }
+
     val isActiveJob = docId != null && processorState.isRunning && processorState.activeDocumentId == docId
     val errorForThisDoc = if (docId != null && processorState.activeDocumentId == docId) {
         processorState.errorBannerUr
@@ -154,8 +156,8 @@ fun DocumentEditorScreen(
         }
     }
 
-    LaunchedEffect(pages.size) {
-        if (pages.isNotEmpty() && selectedPageNumber !in 1..pages.size) {
+    LaunchedEffect(docId, pages.size) {
+        if (pages.isNotEmpty() && pages.none { it.pageNumber == selectedPageNumber }) {
             selectedPageNumber = pages.first().pageNumber
         }
     }
@@ -394,10 +396,12 @@ fun DocumentEditorScreen(
                         lineHeight = editorLineHeight,
                         isRunning = isActiveJob,
                         onPrevPage = {
-                            if (selectedPageNumber > 1) selectedPageNumber -= 1
+                            val idx = pages.indexOfFirst { it.pageNumber == currentPage.pageNumber }
+                            if (idx > 0) selectedPageNumber = pages[idx - 1].pageNumber
                         },
                         onNextPage = {
-                            if (selectedPageNumber < document.totalPages) selectedPageNumber += 1
+                            val idx = pages.indexOfFirst { it.pageNumber == currentPage.pageNumber }
+                            if (idx in 0 until pages.lastIndex) selectedPageNumber = pages[idx + 1].pageNumber
                         },
                         onRetryPage = { onRetrySinglePage(document.id, currentPage.pageNumber) },
                         onSaveText = { newText ->
@@ -717,6 +721,18 @@ private fun SinglePageEditorCard(
 ) {
     var draftText by remember(page.id) { mutableStateOf(page.extractedText) }
     var isSaving by remember { mutableStateOf(false) }
+    val latestDraft by rememberUpdatedState(draftText)
+    val latestSaved by rememberUpdatedState(page.extractedText)
+    val latestOnSave by rememberUpdatedState(onSaveText)
+
+    // Flush unsaved edits immediately when switching pages or leaving the editor
+    DisposableEffect(page.id) {
+        onDispose {
+            if (latestDraft != latestSaved) {
+                latestOnSave(latestDraft)
+            }
+        }
+    }
 
     // Sync incoming OCR text if this page updated in the DB while not dirty
     LaunchedEffect(page.extractedText, page.status) {
@@ -974,6 +990,17 @@ private fun EditableDocumentPageBlock(
     onRetryPage: () -> Unit
 ) {
     var text by remember(page.id) { mutableStateOf(page.extractedText) }
+    val latestText by rememberUpdatedState(text)
+    val latestSaved by rememberUpdatedState(page.extractedText)
+    val latestOnSave by rememberUpdatedState(onSaveText)
+
+    DisposableEffect(page.id) {
+        onDispose {
+            if (latestText != latestSaved) {
+                latestOnSave(latestText)
+            }
+        }
+    }
 
     LaunchedEffect(page.extractedText) {
         if (page.extractedText != text) text = page.extractedText

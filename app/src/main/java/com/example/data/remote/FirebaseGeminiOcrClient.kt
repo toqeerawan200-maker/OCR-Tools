@@ -119,25 +119,46 @@ class FirebaseGeminiOcrClient {
         return OcrConstants.FIREBASE_FALLBACK_MODEL to fallbackResult
     }
 
+    private fun decodeBitmapSafely(jpegBytes: ByteArray): Bitmap? {
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return try {
+            BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, opts)
+        } catch (_: OutOfMemoryError) {
+            System.gc()
+            try {
+                BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                    inSampleSize = 2
+                }.let { fallbackOpts ->
+                    BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, fallbackOpts)
+                }
+            } catch (_: Throwable) {
+                null
+            }
+        }
+    }
+
     suspend fun transcribePage(
         modelId: String,
         jpegBytes: ByteArray,
         prompt: String = OcrConstants.OCR_PROMPT
     ): GeminiOcrResult = withContext(Dispatchers.IO) {
-        val decodedBitmap: Bitmap = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size)
+        val decodedBitmap: Bitmap = decodeBitmapSafely(jpegBytes)
             ?: return@withContext GeminiOcrResult.ApiError(
                 code = -1,
-                message = "صفحے کی تصویر پڑھنے میں خرابی پیش آئی",
+                message = "صفحے کی تصویر پڑھنے میں خرابی پیش آئی یا میموری کم پڑ گئی",
                 retryable = false
             )
 
-        val (primaryId, primaryModel) = resolveModel(modelId)
-        val inputContent = content {
-            text(prompt)
-            image(decodedBitmap)
-        }
-
         try {
+            val (primaryId, primaryModel) = resolveModel(modelId)
+            val inputContent = content {
+                text(prompt)
+                image(decodedBitmap)
+            }
+
             val (_, rawText) = runWithFallback(primaryId, primaryModel) { model ->
                 val accumulated = StringBuilder()
                 model.generateContentStream(inputContent).collect { chunk ->
@@ -168,22 +189,28 @@ class FirebaseGeminiOcrClient {
         } catch (e: IOException) {
             Log.w(TAG, "Network IO error during Firebase OCR", e)
             GeminiOcrResult.NetworkError(e.localizedMessage ?: "انٹرنیٹ رابطہ منقطع ہو گیا")
-        } catch (e: Exception) {
-            Log.e(TAG, "Firebase OCR failed", e)
-            val msg = e.localizedMessage ?: e.message.orEmpty()
+        } catch (oom: OutOfMemoryError) {
+            System.gc()
+            Log.e(TAG, "OutOfMemoryError during Firebase OCR", oom)
+            GeminiOcrResult.ApiError(-2, "صفحہ پروسیس کرنے کے لیے میموری کم پڑ گئی", retryable = false)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Firebase OCR failed", t)
+            val msg = t.localizedMessage ?: t.message.orEmpty()
             val lower = msg.lowercase()
             when {
                 "app check" in lower || "403" in lower || "401" in lower -> {
-                    GeminiOcrResult.Unauthorized(msg.ifBlank { "App Check توثیق ناکام" })
+                    GeminiOcrResult.Unauthorized(
+                        msg.ifBlank { "App Check توثیق ناکام — ترتیبات میں اپنی ذاتی API کلید استعمال کریں۔" }
+                    )
                 }
                 "429" in lower || "resource_exhausted" in lower || "quota" in lower -> {
                     GeminiOcrResult.RateLimited(DEFAULT_RATE_LIMIT_WAIT_SEC, msg)
                 }
-                isTransientAiFailure(e) -> {
+                t is Exception && isTransientAiFailure(t) -> {
                     GeminiOcrResult.ApiError(503, msg.ifBlank { "سرور عارضی طور پر مصروف ہے" }, retryable = true)
                 }
                 else -> {
-                    GeminiOcrResult.ApiError(-1, msg.ifBlank { "نامعلوم خرابی" }, retryable = false)
+                    GeminiOcrResult.ApiError(-1, msg.ifBlank { "نامعلوم خرابی: ${t.javaClass.simpleName}" }, retryable = false)
                 }
             }
         } finally {

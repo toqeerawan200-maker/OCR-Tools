@@ -86,39 +86,48 @@ class SecureSettingsStore(context: Context) {
     fun getApiKey(): String {
         val cipherB64 = securePrefs.getString(KEY_API_CIPHER, null) ?: return ""
         val ivB64 = securePrefs.getString(KEY_API_IV, null) ?: return ""
-        return runCatching {
+        return try {
             val cipherBytes = Base64.decode(cipherB64, Base64.NO_WRAP)
             val ivBytes = Base64.decode(ivB64, Base64.NO_WRAP)
             val secretKey = getOrCreateSecretKey()
             val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, ivBytes))
             String(cipher.doFinal(cipherBytes), Charsets.UTF_8)
-        }.getOrDefault("")
+        } catch (_: Throwable) {
+            ""
+        }
     }
 
-    fun saveApiKey(rawKey: String) {
+    fun saveApiKey(rawKey: String): Result<Unit> {
         val trimmed = rawKey.trim()
         if (trimmed.isEmpty()) {
             clearApiKey()
-            return
+            return Result.success(Unit)
         }
-        val secretKey = getOrCreateSecretKey()
-        val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey)
-        val encrypted = cipher.doFinal(trimmed.toByteArray(Charsets.UTF_8))
-        val iv = cipher.iv
-        securePrefs.edit()
-            .putString(KEY_API_CIPHER, Base64.encodeToString(encrypted, Base64.NO_WRAP))
-            .putString(KEY_API_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
-            .apply()
-        _settings.value = _settings.value.copy(hasApiKey = true)
+        return try {
+            val secretKey = getOrCreateSecretKey()
+            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey)
+            val encrypted = cipher.doFinal(trimmed.toByteArray(Charsets.UTF_8))
+            val iv = cipher.iv
+            securePrefs.edit()
+                .putString(KEY_API_CIPHER, Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                .putString(KEY_API_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
+                .apply()
+            _settings.value = _settings.value.copy(hasApiKey = true)
+            Result.success(Unit)
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
     }
 
     fun clearApiKey() {
-        securePrefs.edit()
-            .remove(KEY_API_CIPHER)
-            .remove(KEY_API_IV)
-            .apply()
+        runCatching {
+            securePrefs.edit()
+                .remove(KEY_API_CIPHER)
+                .remove(KEY_API_IV)
+                .apply()
+        }
         _settings.value = _settings.value.copy(hasApiKey = false)
     }
 

@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,17 +16,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Key
@@ -57,6 +63,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,9 +71,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -94,6 +104,7 @@ fun SettingsScreen(
     settings: SettingsState,
     maskedKeyPreview: String,
     connectionTestState: ConnectionTestState,
+    crashLogText: String = "",
     onBack: () -> Unit,
     onToggleCustomApiKey: (Boolean) -> Unit = {},
     onSaveApiKey: (String) -> Unit,
@@ -103,7 +114,10 @@ fun SettingsScreen(
     onSetDelay: (Int) -> Unit,
     onSetMaxRetries: (Int) -> Unit,
     onSetFont: (EditorFont) -> Unit,
-    onSetTextSize: (Int) -> Unit
+    onSetTextSize: (Int) -> Unit,
+    onRefreshCrashLog: () -> Unit = {},
+    onClearCrashLog: () -> Unit = {},
+    onNotify: (String) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -111,6 +125,13 @@ fun SettingsScreen(
     var showApiKey by remember { mutableStateOf(false) }
     var customModelInput by remember { mutableStateOf("") }
     val isDark = isSystemInDarkTheme()
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+    val crashLogCopiedMsg = stringResource(R.string.crash_log_copied)
+
+    LaunchedEffect(Unit) {
+        onRefreshCrashLog()
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -641,6 +662,130 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+
+                // 6. Crash Log Viewer (Saved Stack Traces)
+                item(key = "crash_log_section") {
+                    SettingsCard(
+                        icon = Icons.Outlined.BugReport,
+                        title = stringResource(R.string.settings_crash_log_section),
+                        description = stringResource(R.string.settings_crash_log_desc)
+                    ) {
+                        val hasLog = crashLogText.isNotBlank()
+                        StatusBadge(
+                            label = stringResource(
+                                if (hasLog) R.string.crash_log_status_present
+                                else R.string.crash_log_status_empty
+                            ),
+                            containerColor = if (hasLog) {
+                                MaterialTheme.colorScheme.errorContainer
+                            } else {
+                                if (isDark) SuccessJade.copy(alpha = 0.25f) else SuccessJadeContainer
+                            },
+                            contentColor = if (hasLog) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                if (isDark) SuccessJadeDark else SuccessJade
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        if (hasLog) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 120.dp, max = 260.dp)
+                                    .testTag("crash_log_viewer"),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Text(
+                                        text = crashLogText,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 11.sp,
+                                            lineHeight = 16.sp,
+                                            textDirection = TextDirection.Ltr
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier
+                                            .verticalScroll(rememberScrollState())
+                                            .horizontalScroll(rememberScrollState())
+                                            .padding(12.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.crash_log_empty_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                enabled = hasLog,
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(crashLogText))
+                                    onNotify(crashLogCopiedMsg)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("copy_crash_log_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentCopy,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.crash_log_copy))
+                            }
+
+                            OutlinedButton(
+                                enabled = hasLog,
+                                onClick = onClearCrashLog,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (hasLog) MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+                                    else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("clear_crash_log_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.crash_log_clear))
+                            }
+                        }
                     }
                 }
             }

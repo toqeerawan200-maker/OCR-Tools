@@ -33,15 +33,21 @@ class OcrRepository(private val dao: OcrDao) {
             updatedAt = now
         )
         val docId = dao.insertDocument(entity)
-        val pages = (1..totalPages).map { pageNum ->
-            PageEntity(
-                documentId = docId,
-                pageNumber = pageNum,
-                status = PageStatus.PENDING.name,
-                updatedAt = now
-            )
+        val pageChunkSize = 200
+        var start = 1
+        while (start <= totalPages) {
+            val end = minOf(start + pageChunkSize - 1, totalPages)
+            val chunk = (start..end).map { pageNum ->
+                PageEntity(
+                    documentId = docId,
+                    pageNumber = pageNum,
+                    status = PageStatus.PENDING.name,
+                    updatedAt = now
+                )
+            }
+            dao.insertPages(chunk)
+            start = end + 1
         }
-        dao.insertPages(pages)
         return docId
     }
 

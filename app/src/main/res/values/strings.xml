@@ -152,4 +152,15 @@
     <string name="error_generic">غیر متوقع خرابی: %1$s</string>
     <string name="importing_pdf">پی ڈی ایف تیار کی جا رہی ہے…</string>
     <string name="import_complete">دستاویز شامل ہو گئی (%1$d صفحات)</string>
+    <string name="import_error_dialog_title">پی ڈی ایف میں خرابی پیش آئی</string>
+
+    <!-- Crash Log -->
+    <string name="settings_crash_log_section">کریش لاگ (خرابی کی تفصیل)</string>
+    <string name="settings_crash_log_desc">ایپ میں آنے والی کسی بھی خرابی یا کریش کی مکمل تفصیل یہاں محفوظ ہوتی ہے تاکہ آپ اسے کاپی کر سکیں۔</string>
+    <string name="crash_log_status_present">کریش لاگ موجود ہے</string>
+    <string name="crash_log_status_empty">کوئی کریش لاگ موجود نہیں</string>
+    <string name="crash_log_empty_hint">اب تک کوئی خرابی یا کریش ریکارڈ نہیں ہوا۔</string>
+    <string name="crash_log_copy">کاپی کریں</string>
+    <string name="crash_log_clear">صاف کریں</string>
+    <string name="crash_log_copied">کریش لاگ کاپی ہو گیا</string>
 </resources>

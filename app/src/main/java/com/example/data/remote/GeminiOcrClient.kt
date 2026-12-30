@@ -53,7 +53,14 @@ class GeminiOcrClient {
         val cleanModel = modelId.trim().removePrefix("models/").ifBlank { OcrConstants.DEFAULT_MODEL }
         val url = "$BASE_URL/models/$cleanModel:generateContent"
 
-        val base64Image = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        val base64Image = try {
+            Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        } catch (oom: OutOfMemoryError) {
+            System.gc()
+            return@withContext GeminiOcrResult.ApiError(-2, "صفحہ بھیجنے کے لیے میموری کم پڑ گئی", retryable = false)
+        } catch (t: Throwable) {
+            return@withContext GeminiOcrResult.ApiError(-1, t.localizedMessage ?: "تصویر تیار کرنے میں خرابی", retryable = false)
+        }
 
         val payload = JSONObject().apply {
             put(
@@ -138,10 +145,15 @@ class GeminiOcrClient {
                     }
                 }
             }
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
         } catch (e: IOException) {
             GeminiOcrResult.NetworkError(e.localizedMessage ?: "انٹرنیٹ رابطہ منقطع ہو گیا")
-        } catch (e: Exception) {
-            GeminiOcrResult.ApiError(-1, e.localizedMessage ?: "نامعلوم خرابی", retryable = false)
+        } catch (oom: OutOfMemoryError) {
+            System.gc()
+            GeminiOcrResult.ApiError(-2, "صفحہ پروسیس کرنے کے لیے میموری کم پڑ گئی", retryable = false)
+        } catch (t: Throwable) {
+            GeminiOcrResult.ApiError(-1, t.localizedMessage ?: "نامعلوم خرابی: ${t.javaClass.simpleName}", retryable = false)
         }
     }
 

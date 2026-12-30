@@ -22,6 +22,7 @@ class AppContainer(context: Context) {
     val exportManager: ExportManager by lazy { ExportManager(appContext) }
     val ocrProcessor: OcrProcessor by lazy {
         OcrProcessor(
+            appContext = appContext,
             repository = repository,
             pdfRenderer = pdfRenderer,
             firebaseGeminiClient = firebaseGeminiClient,

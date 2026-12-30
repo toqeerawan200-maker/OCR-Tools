@@ -1,5 +1,7 @@
 package com.example.domain
 
+import android.content.Context
+import com.example.data.local.CrashLogStore
 import com.example.data.local.DocumentStatus
 import com.example.data.local.OcrRepository
 import com.example.data.local.PageStatus
@@ -36,6 +38,7 @@ data class ProcessorState(
  * waits with live countdown on HTTP 429 rate limits, retries transient errors, and never silently skips a page.
  */
 class OcrProcessor(
+    private val appContext: Context,
     private val repository: OcrRepository,
     private val pdfRenderer: PdfPageRenderer,
     private val firebaseGeminiClient: FirebaseGeminiOcrClient,
@@ -53,14 +56,52 @@ class OcrProcessor(
         stopCurrentJob()
 
         activeJob = scope.launch {
-            runQueue(docId = docId, onlyPageNumber = null, includeFailed = includeFailed)
+            try {
+                runQueue(docId = docId, onlyPageNumber = null, includeFailed = includeFailed)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                if (t is OutOfMemoryError) System.gc()
+                CrashLogStore.recordError(appContext, "OcrProcessor.startOrResume(doc=$docId)", t)
+                runCatching {
+                    repository.syncDocumentCounters(docId, overrideStatus = DocumentStatus.PAUSED, lastError = t.message)
+                }
+                _state.value = ProcessorState(
+                    activeDocumentId = docId,
+                    isRunning = false,
+                    errorBannerUr = if (t is OutOfMemoryError) {
+                        "صفحہ پروسیس کرنے کے لیے میموری کم پڑ گئی۔ ایپ بند کیے بغیر دوبارہ کوشش کریں یا چھوٹی PDF استعمال کریں۔"
+                    } else {
+                        "OCR شروع کرنے میں خرابی: ${t.localizedMessage ?: t.javaClass.simpleName}"
+                    }
+                )
+            }
         }
     }
 
     fun retrySinglePage(docId: Long, pageNumber: Int) {
         stopCurrentJob()
         activeJob = scope.launch {
-            runQueue(docId = docId, onlyPageNumber = pageNumber, includeFailed = true)
+            try {
+                runQueue(docId = docId, onlyPageNumber = pageNumber, includeFailed = true)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                if (t is OutOfMemoryError) System.gc()
+                CrashLogStore.recordError(appContext, "OcrProcessor.retrySinglePage(doc=$docId,p=$pageNumber)", t)
+                runCatching {
+                    repository.syncDocumentCounters(docId, overrideStatus = DocumentStatus.PAUSED, lastError = t.message)
+                }
+                _state.value = ProcessorState(
+                    activeDocumentId = docId,
+                    isRunning = false,
+                    errorBannerUr = if (t is OutOfMemoryError) {
+                        "صفحہ $pageNumber کے لیے میموری کم پڑ گئی۔ دوبارہ کوشش کریں۔"
+                    } else {
+                        "صفحہ $pageNumber پروسیس کرنے میں خرابی: ${t.localizedMessage ?: t.javaClass.simpleName}"
+                    }
+                )
+            }
         }
     }
 
@@ -264,7 +305,11 @@ class OcrProcessor(
                         }
 
                         is GeminiOcrResult.Unauthorized -> {
-                            val msg = "API کلید غلط یا غیر مجاز ہے: ${ocrResult.message}"
+                            val msg = if (useCustomApiKey) {
+                                "API کلید غلط یا غیر مجاز ہے: ${ocrResult.message}"
+                            } else {
+                                "Firebase توثیق (App Check) ناکام: ${ocrResult.message}"
+                            }
                             repository.updatePageStatus(docId, pageNum, PageStatus.PENDING, msg, attempts)
                             repository.syncDocumentCounters(
                                 docId = docId,
@@ -276,7 +321,11 @@ class OcrProcessor(
                             _state.value = ProcessorState(
                                 activeDocumentId = docId,
                                 isRunning = false,
-                                errorBannerUr = "API کلید قبول نہیں ہوئی۔ براہِ کرم ترتیبات میں کلید چیک کریں۔"
+                                errorBannerUr = if (useCustomApiKey) {
+                                    "API کلید قبول نہیں ہوئی۔ براہِ کرم ترتیبات میں کلید چیک کریں۔"
+                                } else {
+                                    "Firebase توثیق مکمل نہیں ہو سکی۔ براہِ کرم ترتیبات میں «اپنی ذاتی API کلید استعمال کریں» آن کریں۔"
+                                }
                             )
                             return
                         }
