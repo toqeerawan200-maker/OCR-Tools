@@ -1,8 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -31,7 +28,6 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
@@ -87,8 +83,6 @@ import com.example.ui.theme.SuccessJade
 import com.example.ui.theme.SuccessJadeContainer
 import com.example.ui.theme.SuccessJadeDark
 import com.example.ui.theme.WarningAmber
-import com.example.ui.theme.WarningAmberContainer
-import com.example.ui.theme.WarningAmberDark
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -193,16 +187,6 @@ fun LibraryScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
-                }
-
-                item(key = "api_banner") {
-                    AnimatedVisibility(
-                        visible = !settings.isReadyForOcr,
-                        enter = fadeIn(),
-                        exit = fadeOut()
-                    ) {
-                        ApiKeyMissingBanner(onOpenSettings = onOpenSettings)
-                    }
                 }
 
                 item(key = "extraction_options") {
@@ -325,16 +309,8 @@ private fun ExtractionOptionsCard(
     onOpenSettings: () -> Unit
 ) {
     val isDark = isSystemInDarkTheme()
-    val engineContainer = if (settings.isReadyForOcr) {
-        if (isDark) SuccessJade.copy(alpha = 0.25f) else SuccessJadeContainer
-    } else {
-        MaterialTheme.colorScheme.errorContainer
-    }
-    val engineContent = if (settings.isReadyForOcr) {
-        if (isDark) SuccessJadeDark else SuccessJade
-    } else {
-        MaterialTheme.colorScheme.error
-    }
+    val engineContainer = if (isDark) SuccessJade.copy(alpha = 0.25f) else SuccessJadeContainer
+    val engineContent = if (isDark) SuccessJadeDark else SuccessJade
 
     Surface(
         modifier = Modifier
@@ -384,20 +360,13 @@ private fun ExtractionOptionsCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = if (settings.useCustomApiKey) Icons.Outlined.Key
-                            else Icons.Outlined.AutoAwesome,
+                            imageVector = Icons.Outlined.AutoAwesome,
                             contentDescription = null,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = stringResource(
-                                when {
-                                    !settings.useCustomApiKey -> R.string.firebase_ai_ready_pill
-                                    settings.hasApiKey -> R.string.api_key_ready_pill
-                                    else -> R.string.api_key_missing_pill
-                                }
-                            ),
+                            text = stringResource(R.string.firebase_ai_ready_pill),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -503,56 +472,6 @@ private fun ExtractionOptionsCard(
                     checked = settings.preserveLayout,
                     onCheckedChange = onToggleLayout,
                     modifier = Modifier.testTag("toggle_preserve_layout")
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ApiKeyMissingBanner(onOpenSettings: () -> Unit) {
-    val isDark = isSystemInDarkTheme()
-    val container = if (isDark) WarningAmber.copy(alpha = 0.2f) else WarningAmberContainer
-    val accent = if (isDark) WarningAmberDark else WarningAmber
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("api_key_missing_banner"),
-        shape = RoundedCornerShape(18.dp),
-        color = container,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Outlined.Key,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = stringResource(R.string.api_key_missing_banner_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = accent
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.api_key_missing_banner_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            TextButton(
-                onClick = onOpenSettings,
-                colors = ButtonDefaults.textButtonColors(contentColor = accent),
-                modifier = Modifier.testTag("banner_open_settings_button")
-            ) {
-                Text(
-                    text = stringResource(R.string.action_go_settings),
-                    fontWeight = FontWeight.Bold
                 )
             }
         }

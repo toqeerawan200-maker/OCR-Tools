@@ -25,8 +25,25 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
 
+sealed class GeminiOcrResult {
+    data class Success(val text: String) : GeminiOcrResult()
+    data class RateLimited(val retryAfterSeconds: Int, val message: String) : GeminiOcrResult()
+    data class Unauthorized(val message: String) : GeminiOcrResult()
+    data class NetworkError(val message: String) : GeminiOcrResult()
+    data class ApiError(val code: Int, val message: String, val retryable: Boolean) : GeminiOcrResult()
+    data object EmptyResponse : GeminiOcrResult()
+}
+
+sealed class ModelsFetchResult {
+    data class Success(
+        val models: List<String>,
+        val connectedModelId: String? = null
+    ) : ModelsFetchResult()
+    data class Error(val message: String) : ModelsFetchResult()
+}
+
 /**
- * Default keyless Gemini OCR client backed by Firebase AI Logic (`Firebase.ai`) and App Check.
+ * Keyless Gemini OCR client backed by Firebase AI Logic (`Firebase.ai`) and App Check.
  * Uses `gemini-4-hydrogen` (ThinkingLevel.LOW) by default with automatic split-timeout failover
  * to `gemini-3.5-flash-lite` (ThinkingLevel.MINIMAL) on transient errors.
  */
@@ -200,7 +217,7 @@ class FirebaseGeminiOcrClient {
             when {
                 "app check" in lower || "403" in lower || "401" in lower -> {
                     GeminiOcrResult.Unauthorized(
-                        msg.ifBlank { "App Check توثیق ناکام — ترتیبات میں اپنی ذاتی API کلید استعمال کریں۔" }
+                        msg.ifBlank { "Firebase App Check توثیق مکمل نہیں ہو سکی۔ براہِ کرم دوبارہ کوشش کریں۔" }
                     )
                 }
                 "429" in lower || "resource_exhausted" in lower || "quota" in lower -> {

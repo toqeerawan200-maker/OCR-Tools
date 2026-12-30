@@ -4,8 +4,10 @@ import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.CrashLogStore
+import com.example.data.local.OcrConstants
 import com.example.domain.PdfImportResult
 import com.example.domain.PdfPageRenderer
+import android.graphics.Bitmap
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,6 +59,40 @@ class ExampleRobolectricTest {
       assertTrue("Expected PdfImportResult.Error, got $result", result is PdfImportResult.Error)
     } finally {
       fakeFile.delete()
+    }
+  }
+
+  @Test
+  fun `low text detection flags empty and short output`() {
+    assertTrue(OcrConstants.isLowTextExtraction(""))
+    assertTrue(OcrConstants.isLowTextExtraction("   \n  "))
+    assertTrue(OcrConstants.isLowTextExtraction("صفحہ ۱"))
+    assertTrue(OcrConstants.isLowTextExtraction("یہ مختصر متن ہے"))
+    assertFalse(
+      OcrConstants.isLowTextExtraction(
+        "یہ ایک مکمل اردو پیراگراف ہے جس میں کافی الفاظ اور جملے موجود ہیں تاکہ OCR درست سمجھا جائے۔"
+      )
+    )
+  }
+
+  @Test
+  fun `importDocument accepts png image as single page document`() = runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val pngFile = File(context.cacheDir, "sample_page.png")
+    val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+    try {
+      pngFile.outputStream().use { out ->
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+      }
+      val renderer = PdfPageRenderer(context)
+      val result = renderer.importDocument(Uri.fromFile(pngFile))
+      assertTrue("Expected PdfImportResult.Success, got $result", result is PdfImportResult.Success)
+      val info = (result as PdfImportResult.Success).info
+      assertEquals(1, info.pageCount)
+      File(info.localPath).delete()
+    } finally {
+      bitmap.recycle()
+      pngFile.delete()
     }
   }
 }

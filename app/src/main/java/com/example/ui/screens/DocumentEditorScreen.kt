@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -92,6 +93,7 @@ import com.example.R
 import com.example.data.local.DocumentEntity
 import com.example.data.local.EditorFont
 import com.example.data.local.ExportFormat
+import com.example.data.local.OcrConstants
 import com.example.data.local.PageEntity
 import com.example.data.local.PageFilter
 import com.example.data.local.PageStatus
@@ -317,6 +319,7 @@ fun DocumentEditorScreen(
                     fontFamily = editorFontFamily,
                     textSizeSp = settings.editorTextSizeSp,
                     lineHeight = editorLineHeight,
+                    isRunning = isActiveJob,
                     onSavePageText = { pageNum, text -> onSavePageText(document.id, pageNum, text) },
                     onRetryPage = { pageNum -> onRetrySinglePage(document.id, pageNum) },
                     modifier = Modifier.weight(1f)
@@ -862,6 +865,12 @@ private fun SinglePageEditorCard(
                         }
                     }
                 }
+            } else if (page.pageStatus == PageStatus.COMPLETED && OcrConstants.isLowTextExtraction(draftText)) {
+                LowTextWarningCard(
+                    isRunning = isRunning,
+                    onRetryPage = onRetryPage,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                )
             }
 
             // Pure editable RTL text area
@@ -936,11 +945,59 @@ private fun SinglePageEditorCard(
 }
 
 @Composable
+private fun LowTextWarningCard(
+    isRunning: Boolean,
+    onRetryPage: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = isSystemInDarkTheme()
+    val container = if (isDark) WarningAmber.copy(alpha = 0.22f) else WarningAmberContainer
+    val accent = if (isDark) WarningAmberDark else WarningAmber
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("low_text_warning_card"),
+        shape = RoundedCornerShape(14.dp),
+        color = container,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.4f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.WarningAmber,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.low_text_warning_msg),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(
+                enabled = !isRunning,
+                onClick = onRetryPage,
+                colors = ButtonDefaults.textButtonColors(contentColor = accent),
+                modifier = Modifier.testTag("retry_low_text_button")
+            ) {
+                Text(stringResource(R.string.action_retry))
+            }
+        }
+    }
+}
+
+@Composable
 private fun FullDocumentTextView(
     pages: List<PageEntity>,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
     textSizeSp: Int,
     lineHeight: androidx.compose.ui.unit.TextUnit,
+    isRunning: Boolean,
     onSavePageText: (Int, String) -> Unit,
     onRetryPage: (Int) -> Unit,
     modifier: Modifier = Modifier
@@ -973,6 +1030,7 @@ private fun FullDocumentTextView(
                 fontFamily = fontFamily,
                 textSizeSp = textSizeSp,
                 lineHeight = lineHeight,
+                isRunning = isRunning,
                 onSaveText = { newText -> onSavePageText(page.pageNumber, newText) },
                 onRetryPage = { onRetryPage(page.pageNumber) }
             )
@@ -986,6 +1044,7 @@ private fun EditableDocumentPageBlock(
     fontFamily: androidx.compose.ui.text.font.FontFamily,
     textSizeSp: Int,
     lineHeight: androidx.compose.ui.unit.TextUnit,
+    isRunning: Boolean,
     onSaveText: (String) -> Unit,
     onRetryPage: () -> Unit
 ) {
@@ -1047,6 +1106,12 @@ private fun EditableDocumentPageBlock(
                     text = stringResource(R.string.page_error_prefix, page.errorMessage),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            } else if (page.pageStatus == PageStatus.COMPLETED && OcrConstants.isLowTextExtraction(text)) {
+                LowTextWarningCard(
+                    isRunning = isRunning,
+                    onRetryPage = onRetryPage,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             }

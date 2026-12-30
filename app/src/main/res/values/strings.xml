@@ -1,13 +1,13 @@
 <resources>
     <string name="app_name">متن نگار</string>
-    <string name="app_subtitle">پی ڈی ایف سے اردو، عربی اور فارسی متن</string>
+    <string name="app_subtitle">پی ڈی ایف اور تصاویر سے اردو، عربی اور فارسی متن</string>
 
     <!-- Navigation & Common -->
     <string name="nav_documents">دستاویزات</string>
     <string name="nav_settings">ترتیبات</string>
     <string name="action_back">واپس</string>
-    <string name="action_pick_pdf">پی ڈی ایف منتخب کریں</string>
-    <string name="action_new_pdf">نئی پی ڈی ایف</string>
+    <string name="action_pick_pdf">فائل منتخب کریں (PDF / تصویر)</string>
+    <string name="action_new_pdf">نئی فائل</string>
     <string name="action_save">محفوظ کریں</string>
     <string name="action_saved">محفوظ ہوگیا</string>
     <string name="action_cancel">منسوخ کریں</string>
@@ -26,9 +26,7 @@
 
     <!-- Home Screen -->
     <string name="empty_library_title">کوئی دستاویز موجود نہیں</string>
-    <string name="empty_library_desc">اردو، عربی یا فارسی پی ڈی ایف منتخب کریں۔ ہر صفحہ اندرونی طور پر تصویر بن کر صرف متن میں تبدیل ہوگا، اصل صفحہ ظاہر نہیں ہوگا۔</string>
-    <string name="api_key_missing_banner_title">جیمنائی API کلید درکار ہے</string>
-    <string name="api_key_missing_banner_desc">پی ڈی ایف کو متن میں تبدیل کرنے کے لیے ترتیبات میں اپنی کلید درج کریں۔</string>
+    <string name="empty_library_desc">اردو، عربی یا فارسی پی ڈی ایف یا تصویر (JPG، PNG، WEBP) منتخب کریں۔ ہر صفحہ اندرونی طور پر پروسیس ہو کر صرف متن میں تبدیل ہوگا، اصل صفحہ ظاہر نہیں ہوگا۔</string>
     <string name="action_go_settings">ترتیبات کھولیں</string>
     <string name="delete_doc_title">دستاویز حذف کریں؟</string>
     <string name="delete_doc_message">کیا آپ واقعی «%1$s» اور اس کا نکالا گیا تمام متن حذف کرنا چاہتے ہیں؟</string>
@@ -46,8 +44,6 @@
     <string name="option_preserve_layout">سرخیاں اور حواشی محفوظ رکھیں</string>
     <string name="option_preserve_layout_desc">اصل پیراگراف، عنوان اور حاشیے برقرار رہیں</string>
     <string name="firebase_ai_ready_pill">Firebase AI تیار</string>
-    <string name="api_key_ready_pill">API کلید محفوظ</string>
-    <string name="api_key_missing_pill">API کلید درکار</string>
     <string name="export_language_hint">ایکسپورٹ زبان و سمت: %1$s (RTL)</string>
 
     <!-- Status Labels -->
@@ -74,6 +70,7 @@
     <string name="auto_saved_hint">تبدیلیاں خودکار طور پر محفوظ ہوتی ہیں</string>
     <string name="unsaved_changes_hint">محفوظ ہو رہا ہے…</string>
     <string name="page_error_prefix">خرابی: %1$s</string>
+    <string name="low_text_warning_msg">اس صفحے پر بہت کم متن ملا۔ اگر صفحہ دھندلا یا نامکمل ہے تو دوبارہ کوشش کریں۔</string>
     <string name="no_text_extracted">کوئی متن نہیں ملا یا صفحہ خالی ہے</string>
     <string name="word_count_format">%1$d الفاظ</string>
     <string name="page_status_overview">صفحات کی صورتحال</string>
@@ -101,28 +98,13 @@
     <string name="settings_title">ترتیبات</string>
     <string name="settings_api_section">OCR انجن اور کنکشن</string>
     <string name="settings_firebase_active_badge">Firebase AI Logic فعال (بغیر API کلید)</string>
-    <string name="settings_firebase_desc">ایپ بطورِ ڈیفالٹ محفوظ Firebase AI Logic اور App Check کے ذریعے بغیر کسی API کلید کے کام کرتی ہے۔</string>
-    <string name="settings_use_custom_key_label">اپنی ذاتی API کلید استعمال کریں (OkHttp)</string>
-    <string name="settings_use_custom_key_desc">اگر آپ براہِ راست اپنی جیمنائی API کلید استعمال کرنا چاہیں تو اسے فعال کریں۔</string>
-    <string name="settings_api_desc">آپ کی ذاتی API کلید صرف آپ کے فون پر اینڈرائیڈ کی اسٹور (AES-GCM) سے محفوظ رکھی جاتی ہے۔</string>
-    <string name="settings_api_label">API کلید</string>
-    <string name="settings_api_placeholder">AIza…</string>
-    <string name="settings_api_show">کلید دکھائیں</string>
-    <string name="settings_api_hide">کلید چھپائیں</string>
-    <string name="settings_api_clear">حذف کریں</string>
-    <string name="settings_api_saved">API کلید محفوظ طریقے سے محفوظ کر لی گئی</string>
-    <string name="settings_api_cleared">API کلید حذف کر دی گئی</string>
-    <string name="settings_api_status_saved">کلید محفوظ ہے</string>
-    <string name="settings_api_status_missing">کوئی کلید محفوظ نہیں</string>
+    <string name="settings_firebase_desc">ایپ محفوظ Firebase AI Logic اور App Check کے ذریعے بغیر کسی API کلید کے فوری طور پر کام کرتی ہے۔</string>
     <string name="settings_test_connection">کنکشن چیک کریں</string>
     <string name="settings_test_success">کنکشن کامیاب! %1$d ماڈلز دستیاب ہیں</string>
     <string name="settings_test_failed">کنکشن ناکام: %1$s</string>
 
     <string name="settings_model_section">جیمنائی ماڈل</string>
-    <string name="settings_model_desc">پی ڈی ایف صفحات پڑھنے کے لیے ماڈل منتخب کریں۔</string>
-    <string name="settings_fetch_models">دستیاب ماڈلز تازہ کریں</string>
-    <string name="settings_custom_model_label">اپنی مرضی کا ماڈل نام</string>
-    <string name="settings_custom_model_apply">لاگو کریں</string>
+    <string name="settings_model_desc">پی ڈی ایف اور تصویری صفحات پڑھنے کے لیے ماڈل منتخب کریں۔</string>
     <string name="settings_model_saved">ماڈل محفوظ ہو گیا: %1$s</string>
 
     <string name="settings_processing_section">پروسیسنگ کی ترتیبات</string>
@@ -135,24 +117,22 @@
     <string name="settings_text_size_label">متن کا سائز: %1$d</string>
 
     <string name="settings_ocr_prompt_section">OCR ہدایت (Prompt)</string>
-    <string name="settings_ocr_prompt_desc">ہر صفحہ صرف اندرونی طور پر تصویر بن کر اسی ہدایت کے ساتھ جیمنائی کو بھیجا جاتا ہے اور اصل صفحہ ایپ میں کبھی دکھایا نہیں جاتا۔</string>
-    <string name="settings_privacy_note">نوٹ: اپنی API کلید کسی سے شیئر نہ کریں۔ اگر آپ کلید حذف کرتے ہیں تو وہ فون سے فوراً مٹا دی جاتی ہے۔</string>
+    <string name="settings_ocr_prompt_desc">ہر صفحہ صرف اندرونی طور پر اسی ہدایت کے ساتھ جیمنائی کو بھیجا جاتا ہے اور اصل صفحہ یا تصویر ایپ میں کبھی دکھائی نہیں جاتی۔</string>
+    <string name="settings_privacy_note">نوٹ: اس ایپ میں کسی API کلید کی ضرورت نہیں، کنکشن سرور کی طرف سے محفوظ ہے۔</string>
 
     <!-- Errors -->
-    <string name="error_pdf_open">پی ڈی ایف کھولنے میں خرابی: %1$s</string>
-    <string name="error_pdf_empty">منتخب پی ڈی ایف میں کوئی صفحہ نہیں ملا</string>
+    <string name="error_pdf_open">فائل کھولنے میں خرابی: %1$s</string>
+    <string name="error_pdf_empty">منتخب فائل میں کوئی صفحہ نہیں ملا</string>
     <string name="error_pdf_password">یہ پی ڈی ایف پاس ورڈ سے محفوظ ہے اور اسے نہیں کھولا جا سکا</string>
-    <string name="error_missing_api_key">براہِ کرم پہلے ترتیبات میں اپنی جیمنائی API کلید درج کریں۔</string>
-    <string name="error_invalid_api_key">API کلید غلط یا غیر مجاز ہے (HTTP 401/403)</string>
     <string name="error_rate_limit">API حد پوری ہو گئی (HTTP 429)</string>
     <string name="error_network">انٹرنیٹ کنکشن کا مسئلہ ہے</string>
     <string name="error_server">سرور کی خرابی (HTTP %1$d)</string>
     <string name="error_empty_response">جیمنائی کی جانب سے خالی جواب موصول ہوا</string>
     <string name="error_page_render">صفحہ تصویر میں تبدیل کرنے میں خرابی</string>
     <string name="error_generic">غیر متوقع خرابی: %1$s</string>
-    <string name="importing_pdf">پی ڈی ایف تیار کی جا رہی ہے…</string>
+    <string name="importing_pdf">فائل تیار کی جا رہی ہے…</string>
     <string name="import_complete">دستاویز شامل ہو گئی (%1$d صفحات)</string>
-    <string name="import_error_dialog_title">پی ڈی ایف میں خرابی پیش آئی</string>
+    <string name="import_error_dialog_title">فائل میں خرابی پیش آئی</string>
 
     <!-- Crash Log -->
     <string name="settings_crash_log_section">کریش لاگ (خرابی کی تفصیل)</string>

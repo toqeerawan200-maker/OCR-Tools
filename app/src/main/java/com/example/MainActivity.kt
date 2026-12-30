@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.local.ExportFormat
+import com.example.data.local.OcrConstants
 import com.example.ui.AppScreen
 import com.example.ui.MainViewModel
 import com.example.ui.UiMessage
@@ -145,7 +146,7 @@ private fun MatnNigarApp(viewModel: MainViewModel = viewModel()) {
                         isExporting = isExporting,
                         onPickPdf = {
                             try {
-                                pdfPickerLauncher.launch(arrayOf("application/pdf"))
+                                pdfPickerLauncher.launch(OcrConstants.SUPPORTED_INPUT_MIME_TYPES)
                             } catch (t: Throwable) {
                                 viewModel.reportUiError("MainActivity.launchPdfPicker", t)
                             }
@@ -208,14 +209,10 @@ private fun MatnNigarApp(viewModel: MainViewModel = viewModel()) {
                 is AppScreen.Settings -> {
                     SettingsScreen(
                         settings = settings,
-                        maskedKeyPreview = viewModel.getApiKeyMaskedPreview(),
                         connectionTestState = connectionTestState,
                         crashLogText = crashLogText,
                         onBack = { viewModel.navigateToLibrary() },
-                        onToggleCustomApiKey = { enabled -> viewModel.setUseCustomApiKey(enabled) },
-                        onSaveApiKey = { key -> viewModel.saveApiKey(key) },
-                        onClearApiKey = { viewModel.clearApiKey() },
-                        onTestConnection = { override -> viewModel.testConnectionAndFetchModels(override) },
+                        onTestConnection = { viewModel.testConnectionAndFetchModels() },
                         onSelectModel = { model -> viewModel.selectModel(model) },
                         onSetDelay = { sec -> viewModel.setDelayBetweenPagesSec(sec) },
                         onSetMaxRetries = { retries -> viewModel.setMaxRetriesPerPage(retries) },

@@ -7,7 +7,6 @@ import com.example.data.local.OcrRepository
 import com.example.data.local.PageStatus
 import com.example.data.local.SecureSettingsStore
 import com.example.data.remote.FirebaseGeminiOcrClient
-import com.example.data.remote.GeminiOcrClient
 import com.example.data.remote.GeminiOcrResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -42,7 +41,6 @@ class OcrProcessor(
     private val repository: OcrRepository,
     private val pdfRenderer: PdfPageRenderer,
     private val firebaseGeminiClient: FirebaseGeminiOcrClient,
-    private val geminiClient: GeminiOcrClient,
     private val settingsStore: SecureSettingsStore
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -131,16 +129,6 @@ class OcrProcessor(
         includeFailed: Boolean
     ) {
         val currentSettings = settingsStore.settings.value
-        val useCustomApiKey = currentSettings.useCustomApiKey
-        val apiKey = if (useCustomApiKey) settingsStore.getApiKey() else ""
-        if (useCustomApiKey && apiKey.isBlank()) {
-            _state.value = ProcessorState(
-                activeDocumentId = docId,
-                isRunning = false,
-                errorBannerUr = "براہِ کرم پہلے ترتیبات میں اپنی جیمنائی API کلید درج کریں۔"
-            )
-            return
-        }
 
         val doc = repository.getDocumentById(docId) ?: return
         val modelId = currentSettings.selectedModel
@@ -223,11 +211,7 @@ class OcrProcessor(
                     }
 
                     attempts += 1
-                    val ocrResult = if (useCustomApiKey) {
-                        geminiClient.transcribePage(apiKey, modelId, jpegBytes, activePrompt)
-                    } else {
-                        firebaseGeminiClient.transcribePage(modelId, jpegBytes, activePrompt)
-                    }
+                    val ocrResult = firebaseGeminiClient.transcribePage(modelId, jpegBytes, activePrompt)
                     when (ocrResult) {
                         is GeminiOcrResult.Success -> {
                             repository.savePageResult(docId, pageNum, ocrResult.text, attempts)
@@ -305,12 +289,8 @@ class OcrProcessor(
                         }
 
                         is GeminiOcrResult.Unauthorized -> {
-                            val msg = if (useCustomApiKey) {
-                                "API کلید غلط یا غیر مجاز ہے: ${ocrResult.message}"
-                            } else {
-                                "Firebase توثیق (App Check) ناکام: ${ocrResult.message}"
-                            }
-                            repository.updatePageStatus(docId, pageNum, PageStatus.PENDING, msg, attempts)
+                            val msg = "Firebase توثیق (App Check) ناکام: ${ocrResult.message}"
+                            repository.updatePageStatus(docId, pageNum, PageStatus.FAILED, msg, attempts)
                             repository.syncDocumentCounters(
                                 docId = docId,
                                 overrideStatus = DocumentStatus.PAUSED,
@@ -321,11 +301,7 @@ class OcrProcessor(
                             _state.value = ProcessorState(
                                 activeDocumentId = docId,
                                 isRunning = false,
-                                errorBannerUr = if (useCustomApiKey) {
-                                    "API کلید قبول نہیں ہوئی۔ براہِ کرم ترتیبات میں کلید چیک کریں۔"
-                                } else {
-                                    "Firebase توثیق مکمل نہیں ہو سکی۔ براہِ کرم ترتیبات میں «اپنی ذاتی API کلید استعمال کریں» آن کریں۔"
-                                }
+                                errorBannerUr = "Firebase توثیق مکمل نہیں ہو سکی۔ براہِ کرم انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔"
                             )
                             return
                         }

@@ -61,7 +61,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsStore = container.settingsStore
     private val pdfRenderer = container.pdfRenderer
     private val firebaseGeminiClient = container.firebaseGeminiClient
-    private val geminiClient = container.geminiClient
     private val exportManager = container.exportManager
     private val ocrProcessor = container.ocrProcessor
 
@@ -177,7 +176,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _isImporting.value = true
             try {
-                when (val result = pdfRenderer.importPdf(uri)) {
+                when (val result = pdfRenderer.importDocument(uri)) {
                     is PdfImportResult.Success -> {
                         val info = result.info
                         val docId = repository.createDocumentWithPages(
@@ -190,16 +189,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _isImporting.value = false
                         _messages.tryEmit(UiMessage.Text("دستاویز شامل ہو گئی (${info.pageCount} صفحات)"))
                         openDocument(docId)
-                        if (settings.value.isReadyForOcr) {
-                            try {
-                                ocrProcessor.startOrResume(docId, includeFailed = true)
-                            } catch (ce: CancellationException) {
-                                throw ce
-                            } catch (t: Throwable) {
-                                reportUiError("MainViewModel.startOcrAfterImport", t)
-                            }
-                        } else {
-                            _messages.tryEmit(UiMessage.Text("پروسیسنگ کے لیے ترتیبات میں API کلید درج کریں۔"))
+                        try {
+                            ocrProcessor.startOrResume(docId, includeFailed = true)
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (t: Throwable) {
+                            reportUiError("MainViewModel.startOcrAfterImport", t)
                         }
                     }
                     PdfImportResult.PasswordProtected -> {
@@ -210,13 +205,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     PdfImportResult.EmptyPdf -> {
                         _isImporting.value = false
-                        val msg = "منتخب پی ڈی ایف میں کوئی صفحہ نہیں ملا"
+                        val msg = "منتخب فائل میں کوئی صفحہ نہیں ملا"
                         _importErrorDialog.value = msg
                         _messages.tryEmit(UiMessage.Text(msg))
                     }
                     is PdfImportResult.Error -> {
                         _isImporting.value = false
-                        val msg = "پی ڈی ایف کھولنے میں خرابی: ${result.message}"
+                        val msg = "فائل کھولنے میں خرابی: ${result.message}"
                         _importErrorDialog.value = msg
                         _messages.tryEmit(UiMessage.Text(msg))
                         refreshCrashLog()
@@ -230,7 +225,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 System.gc()
                 CrashLogStore.recordError(getApplication(), "MainViewModel.importPdf(OOM)", oom)
                 refreshCrashLog()
-                val msg = "پی ڈی ایف امپورٹ کرنے کے لیے میموری کم پڑ گئی۔ چھوٹی فائل منتخب کریں۔"
+                val msg = "فائل امپورٹ کرنے کے لیے میموری کم پڑ گئی۔ چھوٹی فائل منتخب کریں۔"
                 _importErrorDialog.value = msg
                 _messages.tryEmit(UiMessage.Text(msg))
             } catch (t: Throwable) {
@@ -238,7 +233,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 CrashLogStore.recordError(getApplication(), "MainViewModel.importPdf", t)
                 refreshCrashLog()
                 val detail = t.localizedMessage?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
-                val msg = "پی ڈی ایف امپورٹ کرنے میں خرابی: $detail"
+                val msg = "فائل امپورٹ کرنے میں خرابی: $detail"
                 _importErrorDialog.value = msg
                 _messages.tryEmit(UiMessage.Text(msg))
             } finally {
@@ -268,11 +263,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startOrResumeProcessing(docId: Long, retryFailed: Boolean = true) {
-        if (!settings.value.isReadyForOcr) {
-            _messages.tryEmit(UiMessage.Text("براہِ کرم پہلے ترتیبات میں اپنی جیمنائی API کلید درج کریں۔"))
-            navigateToSettings()
-            return
-        }
         try {
             ocrProcessor.startOrResume(docId, includeFailed = retryFailed)
         } catch (t: Throwable) {
@@ -285,11 +275,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun retrySinglePage(docId: Long, pageNumber: Int) {
-        if (!settings.value.isReadyForOcr) {
-            _messages.tryEmit(UiMessage.Text("براہِ کرم پہلے ترتیبات میں اپنی جیمنائی API کلید درج کریں۔"))
-            navigateToSettings()
-            return
-        }
         try {
             ocrProcessor.retrySinglePage(docId, pageNumber)
         } catch (t: Throwable) {
@@ -369,93 +354,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Settings actions
-    fun setUseCustomApiKey(enabled: Boolean) {
-        settingsStore.setUseCustomApiKey(enabled)
-        _connectionTestState.value = ConnectionTestState()
-        val msg = if (enabled) {
-            "ذاتی جیمنائی API کلید (OkHttp) موڈ فعال ہو گیا"
-        } else {
-            "Firebase AI Logic (بغیر کلید) موڈ فعال ہو گیا"
-        }
-        _messages.tryEmit(UiMessage.Text(msg))
-    }
-
-    fun saveApiKey(rawKey: String) {
-        val trimmed = rawKey.trim()
-        if (trimmed.isEmpty()) {
-            _messages.tryEmit(UiMessage.Text("براہِ کرم درست API کلید درج کریں"))
-            return
-        }
-        settingsStore.saveApiKey(trimmed)
-            .onSuccess {
-                _connectionTestState.value = ConnectionTestState()
-                _messages.tryEmit(UiMessage.Text("API کلید محفوظ طریقے سے محفوظ کر لی گئی"))
-            }
-            .onFailure { t ->
-                CrashLogStore.recordError(getApplication(), "MainViewModel.saveApiKey", t)
-                refreshCrashLog()
-                _messages.tryEmit(UiMessage.Text("API کلید محفوظ نہیں ہو سکی: ${t.localizedMessage ?: t.javaClass.simpleName}"))
-            }
-    }
-
-    fun clearApiKey() {
-        settingsStore.clearApiKey()
-        _connectionTestState.value = ConnectionTestState()
-        _messages.tryEmit(UiMessage.Text("API کلید حذف کر دی گئی"))
-    }
-
-    fun getApiKeyMaskedPreview(): String {
-        val key = settingsStore.getApiKey()
-        if (key.isBlank()) return ""
-        return if (key.length > 8) {
-            "${key.take(4)}••••••••${key.takeLast(4)}"
-        } else {
-            "••••••••"
-        }
-    }
-
-    fun testConnectionAndFetchModels(overrideKey: String? = null) {
-        val useCustom = settings.value.useCustomApiKey
-        if (!useCustom) {
-            viewModelScope.launch {
-                _connectionTestState.value = ConnectionTestState(isTesting = true)
-                when (val res = firebaseGeminiClient.testConnection(settings.value.selectedModel)) {
-                    is ModelsFetchResult.Success -> {
-                        val responding = res.connectedModelId ?: settings.value.selectedModel
-                        val message = if (responding != settings.value.selectedModel) {
-                            "کنکشن کامیاب! متبادل ماڈل دستیاب ہے: $responding"
-                        } else {
-                            "Firebase AI Logic کنکشن کامیاب ($responding)"
-                        }
-                        _connectionTestState.value = ConnectionTestState(
-                            isTesting = false,
-                            successMessage = message
-                        )
-                    }
-                    is ModelsFetchResult.Error -> {
-                        _connectionTestState.value = ConnectionTestState(
-                            isTesting = false,
-                            errorMessage = res.message
-                        )
-                    }
-                }
-            }
-            return
-        }
-
-        val keyToUse = overrideKey?.trim()?.takeIf { it.isNotEmpty() } ?: settingsStore.getApiKey()
-        if (keyToUse.isBlank()) {
-            _connectionTestState.value = ConnectionTestState(errorMessage = "پہلے API کلید درج کریں")
-            return
-        }
+    fun testConnectionAndFetchModels() {
         viewModelScope.launch {
             _connectionTestState.value = ConnectionTestState(isTesting = true)
-            when (val res = geminiClient.fetchAvailableModels(keyToUse)) {
+            when (val res = firebaseGeminiClient.testConnection(settings.value.selectedModel)) {
                 is ModelsFetchResult.Success -> {
-                    settingsStore.saveFetchedModels(res.models)
+                    val responding = res.connectedModelId ?: settings.value.selectedModel
+                    val message = if (responding != settings.value.selectedModel) {
+                        "کنکشن کامیاب! متبادل ماڈل دستیاب ہے: $responding"
+                    } else {
+                        "Firebase AI Logic کنکشن کامیاب ($responding)"
+                    }
                     _connectionTestState.value = ConnectionTestState(
                         isTesting = false,
-                        successMessage = "کنکشن کامیاب! ${res.models.size} ماڈلز دستیاب ہیں"
+                        successMessage = message
                     )
                 }
                 is ModelsFetchResult.Error -> {

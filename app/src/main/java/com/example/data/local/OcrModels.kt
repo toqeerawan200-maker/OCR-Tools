@@ -9,8 +9,17 @@ object OcrConstants {
 
     const val FIREBASE_DEFAULT_MODEL = "gemini-4-hydrogen"
     const val FIREBASE_FALLBACK_MODEL = "gemini-3.5-flash-lite"
-    const val REST_DEFAULT_MODEL = "gemini-2.5-flash"
     const val DEFAULT_MODEL = FIREBASE_DEFAULT_MODEL
+
+    const val LOW_TEXT_MIN_CHARS = 25
+    const val LOW_TEXT_MIN_WORDS = 5
+
+    val SUPPORTED_INPUT_MIME_TYPES = arrayOf(
+        "application/pdf",
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    )
 
     val FIREBASE_SUPPORTED_MODELS: List<ModelOption> = listOf(
         ModelOption(
@@ -33,25 +42,12 @@ object OcrConstants {
     val FIREBASE_SUPPORTED_MODEL_IDS: Set<String> =
         FIREBASE_SUPPORTED_MODELS.map { it.id }.toSet()
 
-    val REST_API_MODELS: List<ModelOption> = listOf(
-        ModelOption(
-            id = "gemini-2.5-flash",
-            labelUr = "جیمنائی 2.5 فلیش (تجویز کردہ)",
-            descUr = "ذاتی API کلید کے ساتھ اردو، عربی اور فارسی OCR کے لیے تیز اور درست"
-        ),
-        ModelOption(
-            id = "gemini-2.5-flash-lite",
-            labelUr = "جیمنائی 2.5 فلیش لائٹ",
-            descUr = "سب سے تیز رفتار اور کم خرچ آپشن"
-        ),
-        ModelOption(
-            id = "gemini-2.5-pro",
-            labelUr = "جیمنائی 2.5 پرو",
-            descUr = "پیچیدہ نستعلیق اور پرانے نسخوں کے لیے اعلیٰ درستگی"
-        )
-    )
-
-    val RECOMMENDED_MODELS: List<ModelOption> = FIREBASE_SUPPORTED_MODELS
+    fun isLowTextExtraction(text: String): Boolean {
+        val compact = text.replace(Regex("""\s+"""), "")
+        if (compact.length < LOW_TEXT_MIN_CHARS) return true
+        val words = text.trim().split(Regex("""\s+""")).count { it.isNotBlank() }
+        return words < LOW_TEXT_MIN_WORDS
+    }
 
     fun buildOcrPrompt(
         language: OcrLanguage = OcrLanguage.AUTO,
@@ -163,10 +159,7 @@ enum class PageFilter {
 }
 
 data class SettingsState(
-    val useCustomApiKey: Boolean = false,
-    val hasApiKey: Boolean = false,
     val selectedModel: String = OcrConstants.FIREBASE_DEFAULT_MODEL,
-    val fetchedModels: List<String> = emptyList(),
     val delayBetweenPagesSec: Int = 2,
     val maxRetriesPerPage: Int = 3,
     val editorFont: EditorFont = EditorFont.NASKH,
@@ -175,9 +168,6 @@ data class SettingsState(
     val preserveDiacritics: Boolean = false,
     val preserveLayout: Boolean = true
 ) {
-    val isReadyForOcr: Boolean
-        get() = !useCustomApiKey || hasApiKey
-
     val effectiveOcrPrompt: String
         get() = OcrConstants.buildOcrPrompt(
             language = ocrLanguage,
